@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .. import __version__
+from .. import ai as ai_switch
 from ..auth import (
     DUMMY_HASH,
     MAX_PASSWORD,
@@ -118,7 +119,10 @@ app = FastAPI(title="IntelGuard2", version=__version__, lifespan=lifespan)
 
 
 PUBLIC = {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/register", "/api/auth/setup"}
-SELF_SERVICE = {"/api/auth/logout", "/api/auth/password"}
+SELF_SERVICE = ("/api/auth/logout", "/api/auth/password", "/api/auth/tokens")
+SESSION_ONLY = ("/api/auth/password", "/api/auth/tokens")  # a leaked API token must not mint more tokens
+API_TOKEN_PREFIX = "igt_"
+MAX_API_TOKENS = 20
 ADMIN_ONLY = ("/api/users", "/api/audit", "/api/instance")
 READ_METHODS = {"GET", "HEAD", "OPTIONS"}
 API_USER = {"id": "api-token", "username": "api-token", "role": "admin", "active": True,
@@ -130,8 +134,10 @@ SIGNUP_THROTTLE = Throttle(limit=5, window=60 * 60)
 def _resolve_user(request: Request) -> dict | None:
     header = request.headers.get("authorization", "")
     if header.lower().startswith("bearer "):
-        api_token = _token()
         supplied = header[7:].strip()
+        if supplied.startswith(API_TOKEN_PREFIX):
+            return store.api_token_user(token_hash(supplied))
+        api_token = _token()
         return API_USER if api_token and supplied and hmac.compare_digest(supplied, api_token) else None
     cookie = request.cookies.get(COOKIE)
     return store.session_user(token_hash(cookie)) if cookie else None
@@ -159,7 +165,10 @@ async def auth(request: Request, call_next):
                 return JSONResponse({"detail": "authentication required"}, status_code=401)
             if path.startswith(ADMIN_ONLY) and user["role"] != "admin":
                 return JSONResponse({"detail": "administrators only"}, status_code=403)
-            if request.method not in READ_METHODS and user["role"] == "viewer" and path not in SELF_SERVICE:
+            if path.startswith(SESSION_ONLY) and "authorization" in request.headers:
+                return JSONResponse({"detail": "sign in to the web app to manage passwords and API tokens"},
+                                    status_code=403)
+            if request.method not in READ_METHODS and user["role"] == "viewer" and not path.startswith(SELF_SERVICE):
                 return JSONResponse({"detail": "your account is read-only"}, status_code=403)
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -298,6 +307,38 @@ def change_password(body: PasswordChange, request: Request) -> dict:
     return {"ok": True}
 
 
+# ---------------------------------------------------------------- personal API tokens
+class NewToken(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+@app.get("/api/auth/tokens")
+def list_tokens(request: Request) -> list[dict]:
+    return store.api_tokens(_me(request)["id"])
+
+
+@app.post("/api/auth/tokens", status_code=201)
+def create_token(body: NewToken, request: Request) -> dict:
+    me = _me(request)
+    if me["id"] == API_USER["id"]:
+        raise HTTPException(403, "sign in to the web app to manage API tokens")
+    if len(store.api_tokens(me["id"])) >= MAX_API_TOKENS:
+        raise HTTPException(409, f"you already have {MAX_API_TOKENS} tokens; revoke one first")
+    secret = API_TOKEN_PREFIX + new_session_token()
+    row = store.create_api_token(me["id"], body.name.strip(), token_hash(secret), secret[:12])
+    store.audit(me["username"], "api_token_created", body.name.strip())
+    return {**row, "token": secret}
+
+
+@app.delete("/api/auth/tokens/{tid}")
+def revoke_token(tid: str, request: Request) -> dict:
+    me = _me(request)
+    if not store.delete_api_token(me["id"], tid):
+        raise HTTPException(404, "token not found")
+    store.audit(me["username"], "api_token_revoked", tid)
+    return {"ok": True}
+
+
 # ---------------------------------------------------------------- user admin
 class NewUser(Credentials):
     role: Literal["admin", "analyst", "viewer"] = "analyst"
@@ -340,6 +381,7 @@ def update_user(uid: str, body: UserPatch, request: Request) -> dict:
     user = store.update_user(uid, role=body.role, active=body.active, password_hash=pw_hash)
     if body.active is False or pw_hash:
         store.delete_sessions(uid)
+        store.delete_api_tokens(uid)
     changes = [f"role → {body.role}" if body.role else "", "approved/enabled" if body.active else "",
                "disabled" if body.active is False else "", "password reset" if pw_hash else ""]
     store.audit(_me(request)["username"], "user_updated", f"{target['username']}: " + ", ".join(c for c in changes if c))
@@ -382,6 +424,32 @@ def put_instance(body: InstanceSettings, request: Request) -> dict:
     return get_instance()
 
 
+class AIKey(BaseModel):
+    api_key: str = Field(min_length=20, max_length=400)
+
+
+@app.put("/api/instance/ai")
+async def set_ai_key(body: AIKey, request: Request) -> dict:
+    key = body.api_key.strip()
+    if any(c.isspace() for c in key):
+        raise HTTPException(422, "the key contains spaces or line breaks")
+    if not ai_switch.sdk_installed():
+        raise HTTPException(409, "install the AI extra first: pip install 'intelguard2[ai]'")
+    check = await asyncio.to_thread(ai_switch.verify_key, key)
+    if check == "rejected":
+        raise HTTPException(422, "Anthropic rejected this key. Check that it is an active API key.")
+    store.set_setting(ai_switch.SETTING_KEY, key)
+    store.audit(_me(request)["username"], "ai_key_saved", f"key …{key[-4:]}")
+    return {"ai": ai_switch.status(store), "verified": check == "ok"}
+
+
+@app.delete("/api/instance/ai")
+def clear_ai_key(request: Request) -> dict:
+    store.delete_setting(ai_switch.SETTING_KEY)
+    store.audit(_me(request)["username"], "ai_key_removed")
+    return {"ai": ai_switch.status(store)}
+
+
 @app.get("/api/audit")
 def audit_log(limit: int = 200) -> list[dict]:
     return store.audit_log(min(limit, 1000))
@@ -395,18 +463,9 @@ async def health() -> dict:
 
 @app.get("/api/system")
 async def system() -> dict:
-    try:
-        import anthropic  # noqa: F401
-
-        sdk = True
-    except ImportError:
-        sdk = False
-    ai_creds = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
-                    or (Path.home() / ".config" / "anthropic").exists())
     return {
         "version": __version__,
-        "ai": {"sdk_installed": sdk, "credentials": ai_creds, "model": os.environ.get("INTELGUARD_MODEL", "claude-opus-5-5"),
-               "disabled": bool(os.environ.get("INTELGUARD_NO_AI"))},
+        "ai": ai_switch.status(store),
         "nmap": shutil.which("nmap") is not None,
         "nvd_api_key": bool(os.environ.get("NVD_API_KEY")),
         "data_dir": str(intelguard_home()),

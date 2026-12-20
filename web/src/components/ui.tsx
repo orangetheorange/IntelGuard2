@@ -47,12 +47,12 @@ export function RiskGauge({ score, size = 168, label = true, animate = true }: {
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg viewBox="0 0 120 120" className="size-full rotate-[135deg]">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="var(--color-ink-700)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${arc} ${c}`} />
-        <circle cx="60" cy="60" r={r} fill="none" stroke={riskColor(v)} strokeWidth="9" strokeLinecap="round"
-          strokeDasharray={`${(arc * v) / 100} ${c}`} style={{ transition: animate ? "stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1), stroke .4s" : undefined, filter: `drop-shadow(0 0 6px ${riskColor(v)})` }} />
+        <circle cx="60" cy="60" r={r} fill="none" stroke="var(--color-ink-700)" strokeWidth="8" strokeLinecap="butt" strokeDasharray={`${arc} ${c}`} />
+        <circle cx="60" cy="60" r={r} fill="none" stroke={riskColor(v)} strokeWidth="8" strokeLinecap="butt"
+          strokeDasharray={`${(arc * v) / 100} ${c}`} style={{ transition: animate ? "stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1), stroke .4s" : undefined }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <div className="font-mono text-4xl font-bold leading-none" style={{ fontSize: size / 4.4 }}>{score ?? "–"}</div>
+        <div className="text-4xl font-semibold leading-none tabular-nums" style={{ fontSize: size / 4.4 }}>{score ?? "–"}</div>
         {label && <div className="mt-1 text-[11px] uppercase tracking-widest text-ink-400">{score == null ? "risk" : `${riskLabel(v)} risk`}</div>}
       </div>
     </div>
@@ -93,9 +93,8 @@ export function Stat({ label, value, sub, icon, tone }: { label: string; value: 
         <div className="label">{label}</div>
         <div className="text-ink-400">{icon}</div>
       </div>
-      <div className="mt-3 font-mono text-3xl font-bold" style={{ color: tone }}>{value}</div>
+      <div className="mt-3 text-3xl font-semibold tabular-nums" style={{ color: tone }}>{value}</div>
       {sub && <div className="mt-1 text-xs text-ink-400">{sub}</div>}
-      <div className="pointer-events-none absolute -right-8 -bottom-10 size-28 rounded-full opacity-[.07]" style={{ background: tone ?? "var(--color-accent)" }} />
     </div>
   );
 }
@@ -116,7 +115,7 @@ export function Spinner({ className }: { className?: string }) {
 
 export function ErrorBox({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-xl border border-sev-critical/30 bg-sev-critical/10 px-4 py-3 text-sm text-sev-critical">
+    <div className="flex items-start gap-2 rounded-md border border-sev-critical/30 bg-sev-critical/10 px-4 py-3 text-sm text-sev-critical">
       <AlertTriangle className="mt-0.5 size-4 shrink-0" /> <div>{children}</div>
     </div>
   );
@@ -151,7 +150,7 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
 
 export function Toggle({ checked, onChange, label, hint, tone }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; hint?: ReactNode; tone?: "warn" }) {
   return (
-    <label className={clsx("flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition",
+    <label className={clsx("flex cursor-pointer items-start gap-3 rounded-md border p-3.5 transition",
       checked ? (tone === "warn" ? "border-sev-high/50 bg-sev-high/5" : "border-accent/40 bg-accent/5") : "border-ink-700 bg-ink-900 hover:border-ink-600")}>
       <input type="checkbox" className="sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span className={clsx("mt-0.5 flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition",

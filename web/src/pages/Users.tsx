@@ -39,7 +39,7 @@ function AccessSettings() {
       <div className="space-y-2">
         {MODES.map(({ id, title, text, icon: Icon }) => (
           <button key={id} onClick={() => run(() => put("/instance", { registration: id }))}
-            className={clsx("flex w-full items-start gap-3 rounded-xl border p-3 text-left transition",
+            className={clsx("flex w-full items-start gap-3 rounded-md border p-3 text-left transition",
               data.registration === id ? "border-accent/50 bg-accent/5" : "border-ink-700 bg-ink-900 hover:border-ink-600")}>
             <Icon className={clsx("mt-0.5 size-4 shrink-0", data.registration === id ? "text-accent" : "text-ink-400")} />
             <span><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-ink-400">{text}</span></span>

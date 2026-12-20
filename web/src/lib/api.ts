@@ -70,8 +70,12 @@ export interface BinaryReport {
 export interface SystemInfo {
   version: string; nmap: boolean; nvd_api_key: boolean; data_dir: string; checks: number;
   auth: { users: number; api_token: boolean; registration: RegistrationMode };
-  ai: { sdk_installed: boolean; credentials: boolean; model: string; disabled: boolean };
+  ai: AIStatus;
 }
+export type AIState = "active" | "needs_key" | "sdk_missing" | "off";
+export interface AIStatus { state: AIState; source: "environment" | "settings" | null; key_hint: string | null; model: string; sdk_installed: boolean }
+export interface ApiToken { id: string; name: string; prefix: string; created_at: string; last_used: string | null }
+export const del = <T>(path: string) => api<T>(path, { method: "DELETE" });
 export interface CheckInfo { id: string; title: string; summary: string; active: boolean; roles: string[] }
 export interface LearningRow { role: string; check_id: string; runs: number; hits: number }
 export type ScanEvent =

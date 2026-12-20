@@ -2,8 +2,16 @@ import { Crosshair, Globe, Network, ShieldCheck } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Card, ErrorBox, PageHeader, Toggle } from "../components/ui";
-import { post } from "../lib/api";
+import { post, type SystemInfo } from "../lib/api";
 import { ReadOnlyNotice, usePermissions } from "../lib/auth";
+import { useApi } from "../lib/hooks";
+
+const AI_HINT = {
+  active: "Claude writes the summary and fix-first plan from the findings.",
+  needs_key: "Switches on automatically once an administrator adds an Anthropic API key in Settings. Until then the built-in template writes the summary.",
+  sdk_missing: "The AI extra isn't installed on this server, so the built-in template writes the summary.",
+  off: "Turned off on this server (INTELGUARD_NO_AI), so the built-in template writes the summary.",
+};
 
 const PRESETS = [
   { id: "top", label: "Common", hint: "57 high-value ports, fastest" },
@@ -31,6 +39,7 @@ function NewScanForm() {
   const [ports, setPorts] = useState("top");
   const [intel, setIntel] = useState(true);
   const [ai, setAi] = useState(true);
+  const { data: sys } = useApi<SystemInfo>("/system");
   const [active, setActive] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -69,7 +78,7 @@ function NewScanForm() {
             <div className="mt-2 grid gap-2 sm:grid-cols-4">
               {PRESETS.map((p) => (
                 <button type="button" key={p.id} onClick={() => setPorts(p.id)}
-                  className={`rounded-xl border p-3 text-left transition ${ports === p.id ? "border-accent/50 bg-accent/5" : "border-ink-700 bg-ink-900 hover:border-ink-600"}`}>
+                  className={`rounded-md border p-3 text-left transition ${ports === p.id ? "border-accent/50 bg-accent/5" : "border-ink-700 bg-ink-900 hover:border-ink-600"}`}>
                   <div className="text-sm font-medium">{p.label}</div><div className="text-xs text-ink-400">{p.hint}</div>
                 </button>
               ))}
@@ -80,7 +89,7 @@ function NewScanForm() {
           <Card title="Options">
             <div className="grid gap-3 sm:grid-cols-2">
               <Toggle checked={intel} onChange={setIntel} label="Threat intelligence" hint="Match versions to NVD CVEs, ranked by CISA KEV and EPSS" />
-              <Toggle checked={ai} onChange={setAi} label="AI report" hint="Claude writes the summary and fix-first plan (falls back to a template)" />
+              <Toggle checked={ai} onChange={setAi} label="AI report" hint={AI_HINT[sys?.ai.state ?? "active"]} />
               <Toggle checked={active} onChange={setActive} tone="warn" label="Active tests" hint="Sends attack-like payloads (SQL-injection detection). Detection only, never extracts data." />
             </div>
           </Card>

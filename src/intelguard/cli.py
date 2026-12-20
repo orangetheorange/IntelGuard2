@@ -198,6 +198,26 @@ def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
 
 
 @app.command()
+def mcp(
+    url: Annotated[str, typer.Option(envvar="INTELGUARD_URL", help="Address of the IntelGuard2 service")] = "http://127.0.0.1:8765",
+) -> None:
+    """Run the MCP server (stdio) so an AI assistant can drive scans on an IntelGuard2 instance.
+
+    Authenticate with a personal API token from the Account page, in INTELGUARD_API_TOKEN.
+    """
+    try:
+        from .mcp_server import create_server
+    except ImportError:
+        typer.echo("The MCP extra is not installed: pip install 'intelguard2[mcp]'", err=True)
+        raise typer.Exit(1) from None
+    import os
+
+    if not os.environ.get("INTELGUARD_API_TOKEN"):
+        typer.echo("warning: INTELGUARD_API_TOKEN is not set; every call will be rejected", err=True)
+    create_server(base_url=url).run("stdio")
+
+
+@app.command()
 def lab() -> None:
     """Start a deliberately vulnerable lab on 127.0.0.1 (HTTP 8080, Redis 6379, FTP 2121) for demos."""
     from . import lab as lab_mod

@@ -10,13 +10,11 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 
 from ..models import Narrative, ScanResult, Severity
 
 log = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "claude-opus-5-5"
 _WEIGHT = {Severity.CRITICAL: 0.5, Severity.HIGH: 0.3, Severity.MEDIUM: 0.12, Severity.LOW: 0.04, Severity.INFO: 0.0}
 
 
@@ -123,17 +121,17 @@ def _payload(scan: ScanResult) -> str:
 
 
 def ai_narrative(scan: ScanResult, model: str | None = None) -> Narrative | None:
-    """Ask Claude for a narrative. Returns None (caller falls back) on any failure."""
-    try:
-        import anthropic
-    except ImportError:
+    """Ask Claude for a narrative. Returns None (caller falls back) while AI is dormant or on any failure."""
+    from .. import ai
+
+    claude = ai.client()
+    if claude is None:
         return None
-    if os.environ.get("INTELGUARD_NO_AI"):
-        return None
+    import anthropic
+
     try:
-        client = anthropic.Anthropic()
-        response = client.beta.messages.create(
-            model=model or os.environ.get("INTELGUARD_MODEL", DEFAULT_MODEL),
+        response = claude.beta.messages.create(
+            model=model or ai.model(),
             max_tokens=16000,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
@@ -143,7 +141,7 @@ def ai_narrative(scan: ScanResult, model: str | None = None) -> Narrative | None
             messages=[{"role": "user", "content": "Scan results:\n```json\n" + _payload(scan) + "\n```"}],
         )
     except anthropic.AuthenticationError:
-        log.info("no Anthropic credentials; using template narrative")
+        log.warning("Anthropic rejected the configured key; using template narrative")
         return None
     except anthropic.APIConnectionError as exc:
         log.warning("Claude unreachable (%s); using template narrative", exc)
@@ -151,7 +149,7 @@ def ai_narrative(scan: ScanResult, model: str | None = None) -> Narrative | None
     except anthropic.APIStatusError as exc:
         log.warning("Claude API error %s; using template narrative", exc.status_code)
         return None
-    except anthropic.AnthropicError as exc:  # e.g. no credentials configured at all
+    except anthropic.AnthropicError as exc:
         log.info("Claude unavailable (%s); using template narrative", exc)
         return None
 

@@ -6,7 +6,7 @@ import type { ScanSummary } from "../lib/api";
 import { usePermissions } from "../lib/auth";
 import { relTime, riskColor, useApi } from "../lib/hooks";
 
-const STATUS: Record<string, string> = { done: "text-accent", running: "text-accent-2 animate-pulse", queued: "text-ink-400", failed: "text-sev-critical" };
+const STATUS: Record<string, string> = { done: "text-ok", running: "text-accent", queued: "text-ink-400", failed: "text-sev-critical" };
 
 export default function Scans() {
   const { data, error, loading } = useApi<ScanSummary[]>("/scans?limit=500", 5000);

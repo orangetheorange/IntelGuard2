@@ -3,28 +3,31 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --color-ink-950: #07090e;
-  --color-ink-900: #0b0f16;
-  --color-ink-850: #0f141d;
-  --color-ink-800: #131a25;
-  --color-ink-700: #1b2432;
-  --color-ink-600: #263142;
-  --color-ink-400: #7c8799;
-  --color-ink-300: #9aa5b6;
-  --color-ink-100: #e6e9ef;
-  --color-accent: #5eead4;
-  --color-accent-2: #38bdf8;
-  --color-sev-critical: #f43f5e;
-  --color-sev-high: #fb923c;
-  --color-sev-medium: #facc15;
-  --color-sev-low: #60a5fa;
-  --color-sev-info: #64748b;
-  --animate-pop: pop .35s ease-out both;
+  /* Neutral graphite surfaces, one calm blue accent, muted severities. */
+  --color-ink-950: #0e1013;
+  --color-ink-900: #13161a;
+  --color-ink-850: #171a1f;
+  --color-ink-800: #1d2127;
+  --color-ink-700: #2a2f37;
+  --color-ink-600: #3a404a;
+  --color-ink-400: #8b929d;
+  --color-ink-300: #aab0b9;
+  --color-ink-100: #e7e9ec;
+  --color-accent: #4f8cf0;
+  --color-accent-strong: #3a76dc;
+  --color-accent-2: #93a4bd;
+  --color-ok: #3fa66b;
+  --color-sev-critical: #e0525a;
+  --color-sev-high: #e2803a;
+  --color-sev-medium: #d3a93c;
+  --color-sev-low: #6a92d8;
+  --color-sev-info: #737b87;
+  --animate-pop: pop .2s ease-out both;
   --animate-sweep: sweep 1.4s linear infinite;
   --animate-pulse-ring: pulse-ring 2s ease-out infinite;
 }
 
-@keyframes pop { from { transform: scale(.94); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes pop { from { opacity: 0 } to { opacity: 1 } }
 @keyframes sweep { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
 @keyframes pulse-ring { 0% { r: 30; opacity: .55 } 100% { r: 70; opacity: 0 } }
 @keyframes dash { to { stroke-dashoffset: 0 } }
@@ -33,22 +36,19 @@
 html, body, #root { height: 100%; }
 body {
   @apply bg-ink-950 text-ink-100 antialiased font-sans text-[14px];
-  background-image:
-    radial-gradient(1200px 600px at 85% -10%, rgba(56, 189, 248, .07), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(94, 234, 212, .05), transparent 60%);
 }
-::selection { background: rgba(94, 234, 212, .3); }
+::selection { background: rgba(79, 140, 240, .35); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--color-ink-700); border-radius: 10px; border: 2px solid var(--color-ink-950); }
 
-@utility card { @apply rounded-2xl border border-ink-700/80 bg-ink-850/80 backdrop-blur-sm; }
+@utility card { @apply rounded-lg border border-ink-700 bg-ink-850; }
 @utility card-pad { @apply p-5; }
-@utility label { @apply text-[11px] font-semibold uppercase tracking-[.12em] text-ink-400; }
-@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
-@utility btn-primary { @apply btn bg-accent text-ink-950 hover:bg-[#7ff0de] shadow-[0_0_24px_-6px_rgba(94,234,212,.6)]; }
+@utility label { @apply text-[11px] font-semibold uppercase tracking-[.08em] text-ink-400; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-accent text-white hover:bg-accent-strong; }
 @utility btn-ghost { @apply btn border border-ink-700 bg-ink-800 text-ink-100 hover:border-ink-600 hover:bg-ink-700; }
 @utility btn-danger { @apply btn border border-sev-critical/40 bg-sev-critical/10 text-sev-critical hover:bg-sev-critical/20; }
-@utility input { @apply w-full rounded-xl border border-ink-700 bg-ink-900 px-3.5 py-2.5 text-sm text-ink-100 outline-none transition placeholder:text-ink-400 focus:border-accent/70 focus:ring-2 focus:ring-accent/15; }
+@utility input { @apply w-full rounded-md border border-ink-700 bg-ink-900 px-3.5 py-2.5 text-sm text-ink-100 outline-none transition placeholder:text-ink-400 focus:border-accent focus:ring-2 focus:ring-accent/20; }
 @utility table-base {
   @apply w-full text-left text-sm;
   & th { @apply border-b border-ink-700 px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-400; }

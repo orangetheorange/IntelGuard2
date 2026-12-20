@@ -41,7 +41,7 @@ export default function Planner() {
                         <td key={r} className="p-0.5">
                           <div title={c ? `${c.hits}/${c.runs} scans produced findings` : "no data"}
                             className="flex h-8 w-16 items-center justify-center rounded-md font-mono text-[10.5px]"
-                            style={{ background: c ? `color-mix(in srgb, var(--color-accent) ${Math.round(rate * 70)}%, var(--color-ink-800))` : "var(--color-ink-900)", color: rate > 0.55 ? "#07090e" : "#9aa5b6" }}>
+                            style={{ background: c ? `color-mix(in srgb, var(--color-accent) ${Math.round(rate * 70)}%, var(--color-ink-800))` : "var(--color-ink-900)", color: rate > 0.55 ? "#ffffff" : "#aab0b9" }}>
                             {c ? `${c.hits}/${c.runs}` : ""}
                           </div>
                         </td>
@@ -56,7 +56,7 @@ export default function Planner() {
         <Card title={`Check catalog · ${checks?.length ?? 0}`} className="lg:col-span-3">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {(checks ?? []).map((c) => (
-              <div key={c.id} className="rounded-xl border border-ink-700 bg-ink-900/50 p-3.5">
+              <div key={c.id} className="rounded-md border border-ink-700 bg-ink-900/50 p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[12.5px] font-semibold">{c.id}</span>
                   <span className={`rounded px-1.5 py-px text-[10px] ${c.active ? "bg-sev-high/15 text-sev-high" : "bg-accent/10 text-accent"}`}>{c.active ? "active" : "safe"}</span>

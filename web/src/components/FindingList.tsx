@@ -12,7 +12,7 @@ export function sortFindings(fs: Finding[]): Finding[] {
 export function FindingRow({ f, defaultOpen }: { f: Finding; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(!!defaultOpen);
   return (
-    <div className="animate-pop overflow-hidden rounded-xl border border-ink-700 bg-ink-900/60" style={{ boxShadow: `inset 3px 0 0 ${sevVar(f.severity)}` }}>
+    <div className="animate-pop overflow-hidden rounded-md border border-ink-700 bg-ink-900/60" style={{ boxShadow: `inset 3px 0 0 ${sevVar(f.severity)}` }}>
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-ink-800/50">
         <ChevronRight className={clsx("size-4 shrink-0 text-ink-400 transition", open && "rotate-90")} />
         <SeverityBadge s={f.severity} className="w-[84px] shrink-0" />

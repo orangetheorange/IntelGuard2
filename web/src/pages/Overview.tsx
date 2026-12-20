@@ -6,7 +6,7 @@ import { SEVERITIES, type Overview } from "../lib/api";
 import { usePermissions } from "../lib/auth";
 import { riskColor, useApi } from "../lib/hooks";
 
-const tooltipStyle = { background: "#0f141d", border: "1px solid #1b2432", borderRadius: 10, fontSize: 12, color: "#e6e9ef" };
+const tooltipStyle = { background: "#171a1f", border: "1px solid #2a2f37", borderRadius: 6, fontSize: 12, color: "#e7e9ec" };
 
 export default function OverviewPage() {
   const { data, error, loading } = useApi<Overview>("/overview?days=30", 10000);
@@ -54,15 +54,15 @@ export default function OverviewPage() {
               <AreaChart data={data.trend} margin={{ left: -18, right: 6, top: 6 }}>
                 <defs>
                   <linearGradient id="riskFill" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0" stopColor="#5eead4" stopOpacity=".35" />
-                    <stop offset="1" stopColor="#5eead4" stopOpacity="0" />
+                    <stop offset="0" stopColor="#4f8cf0" stopOpacity=".22" />
+                    <stop offset="1" stopColor="#4f8cf0" stopOpacity="0" />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="#1b2432" vertical={false} />
-                <XAxis dataKey="day" stroke="#7c8799" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis domain={[0, 100]} stroke="#7c8799" fontSize={11} tickLine={false} axisLine={false} />
+                <CartesianGrid stroke="#2a2f37" vertical={false} />
+                <XAxis dataKey="day" stroke="#8b929d" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis domain={[0, 100]} stroke="#8b929d" fontSize={11} tickLine={false} axisLine={false} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Area type="monotone" dataKey="avg_risk" name="avg risk" stroke="#5eead4" strokeWidth={2} fill="url(#riskFill)" />
+                <Area type="monotone" dataKey="avg_risk" name="avg risk" stroke="#4f8cf0" strokeWidth={2} fill="url(#riskFill)" />
               </AreaChart>
             </ResponsiveContainer>
           ) : <Empty title="Not enough history yet">The trend appears after scans on more than one day. Set up monitoring to re-scan automatically.</Empty>}
@@ -113,9 +113,9 @@ export default function OverviewPage() {
           <ResponsiveContainer width="100%" height={Math.max(160, data.top_services.length * 26)}>
             <BarChart data={data.top_services} layout="vertical" margin={{ left: 10, right: 10 }}>
               <XAxis type="number" hide allowDecimals={false} />
-              <YAxis type="category" dataKey="service" stroke="#9aa5b6" fontSize={11} width={110} tickLine={false} axisLine={false} />
-              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#131a25" }} />
-              <Bar dataKey="count" fill="#38bdf8" radius={[0, 6, 6, 0]} barSize={12} />
+              <YAxis type="category" dataKey="service" stroke="#aab0b9" fontSize={11} width={110} tickLine={false} axisLine={false} />
+              <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#1d2127" }} />
+              <Bar dataKey="count" fill="#4f8cf0" radius={[0, 3, 3, 0]} barSize={12} />
             </BarChart>
           </ResponsiveContainer>
         </Card>

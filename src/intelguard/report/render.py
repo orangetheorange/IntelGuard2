@@ -81,17 +81,18 @@ def to_markdown(scan: ScanResult, diff: dict | None = None) -> str:
 
 
 _CSS = """
-:root{--bg:#0b0f17;--panel:#111827;--line:#1f2a3a;--text:#e5e7eb;--mute:#94a3b8;--accent:#5eead4;
---critical:#f43f5e;--high:#fb923c;--medium:#facc15;--low:#60a5fa;--info:#64748b}
+:root{--bg:#f6f7f9;--panel:#fff;--line:#dfe3e8;--text:#1d2127;--mute:#5d6673;--accent:#2f6fd6;
+--critical:#c8343d;--high:#d0661d;--medium:#b38712;--low:#3f6fc2;--info:#6b7280}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 Inter,system-ui,sans-serif}
-main{max-width:980px;margin:0 auto;padding:48px 24px}h1{font-size:28px;margin:0 0 4px}h2{margin-top:40px;font-size:18px;
-color:var(--accent);text-transform:uppercase;letter-spacing:.08em}.mute{color:var(--mute)}
-.score{display:flex;gap:24px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin:24px 0}
-.gauge{font-size:44px;font-weight:700}.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:600;color:#0b0f17}
-.f{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:16px 20px;margin:12px 0}
+main{max-width:980px;margin:0 auto;padding:48px 24px}h1{font-size:28px;margin:0 0 4px}h2{margin-top:40px;font-size:13px;
+color:var(--mute);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--line);padding-bottom:6px}.mute{color:var(--mute)}
+.score{display:flex;gap:24px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px;margin:24px 0}
+.gauge{font-size:44px;font-weight:700}.pill{display:inline-block;border-radius:4px;padding:1px 8px;font-size:12px;font-weight:600;color:#fff}
+.f{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:6px;padding:16px 20px;margin:12px 0;break-inside:avoid}
 .f h3{margin:0 0 6px;font-size:16px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
-code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}pre{background:#0a0d14;padding:12px;border-radius:8px;overflow:auto}
-ol li{margin:6px 0}.kev{background:var(--critical);color:#fff}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}pre{background:#f0f2f5;border:1px solid var(--line);padding:12px;border-radius:6px;overflow:auto}
+ol li{margin:6px 0}.kev{background:var(--critical);color:#fff}a{color:var(--accent)}
+@media print{body{background:#fff}main{padding:0}.score,.f{border-color:#ccc}}
 """
 
 

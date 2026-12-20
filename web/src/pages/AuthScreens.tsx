@@ -8,7 +8,6 @@ type Mode = "setup" | "signin" | "register" | "pending";
 function Frame({ title, subtitle, children, footer }: { title: string; subtitle: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="relative flex min-h-full items-center justify-center overflow-hidden p-6">
-      <div className="pointer-events-none absolute -top-40 left-1/2 size-[640px] -translate-x-1/2 rounded-full bg-accent/5 blur-3xl" />
       <div className="relative w-full max-w-sm animate-pop">
         <div className="mb-6 flex flex-col items-center text-center">
           <img src="/logo.svg" className="size-12" alt="" />

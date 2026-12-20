@@ -34,7 +34,7 @@ export default function Schedules() {
             <div className="grid grid-cols-2 gap-2">
               {INTERVALS.map((i) => (
                 <button type="button" key={i.h} onClick={() => setHours(i.h)}
-                  className={`rounded-xl border px-3 py-2 text-sm transition ${hours === i.h ? "border-accent/50 bg-accent/5" : "border-ink-700 bg-ink-900 hover:border-ink-600"}`}>{i.l}</button>
+                  className={`rounded-md border px-3 py-2 text-sm transition ${hours === i.h ? "border-accent/50 bg-accent/5" : "border-ink-700 bg-ink-900 hover:border-ink-600"}`}>{i.l}</button>
               ))}
             </div>
             <Toggle checked={authorized} onChange={setAuthorized} label="I am authorized to scan this target" hint="Required for public hosts" />

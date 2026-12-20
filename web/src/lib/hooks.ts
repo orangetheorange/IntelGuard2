@@ -42,7 +42,7 @@ export function relTime(iso: string | null | undefined): string {
 }
 
 export function riskColor(score: number): string {
-  return score >= 80 ? "var(--color-sev-critical)" : score >= 55 ? "var(--color-sev-high)" : score >= 25 ? "var(--color-sev-medium)" : "var(--color-accent)";
+  return score >= 80 ? "var(--color-sev-critical)" : score >= 55 ? "var(--color-sev-high)" : score >= 25 ? "var(--color-sev-medium)" : "var(--color-ok)";
 }
 
 export function riskLabel(score: number): string {

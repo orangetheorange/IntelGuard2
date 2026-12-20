@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS api_tokens (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    prefix TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_used TEXT
+);
+CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens(user_id);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -80,6 +90,9 @@ class Store:
         if "created_by" not in cols:
             with self._db:
                 self._db.execute("ALTER TABLE schedules ADD COLUMN created_by TEXT")
+
+    def close(self) -> None:
+        self._db.close()
 
     def save(self, scan: ScanResult) -> None:
         with self._lock, self._db:
@@ -241,6 +254,7 @@ class Store:
     def delete_user(self, uid: str) -> bool:
         with self._lock, self._db:
             self._db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+            self._db.execute("DELETE FROM api_tokens WHERE user_id=?", (uid,))
             return self._db.execute("DELETE FROM users WHERE id=?", (uid,)).rowcount > 0
 
     def count_active_admins(self) -> int:
@@ -274,6 +288,53 @@ class Store:
     def delete_sessions(self, uid: str, keep: str | None = None) -> None:
         with self._lock, self._db:
             self._db.execute("DELETE FROM sessions WHERE user_id=? AND token_hash IS NOT ?", (uid, keep))
+
+    # ---- personal API tokens ------------------------------------------------
+    TOKEN_COLS = "id, name, prefix, created_at, last_used"
+
+    @staticmethod
+    def _token(r: tuple) -> dict:
+        return {"id": r[0], "name": r[1], "prefix": r[2], "created_at": r[3], "last_used": r[4]}
+
+    def create_api_token(self, uid: str, name: str, token_hash: str, prefix: str) -> dict:
+        tid = new_id()
+        with self._lock, self._db:
+            self._db.execute(
+                "INSERT INTO api_tokens(id, user_id, name, token_hash, prefix, created_at) VALUES (?,?,?,?,?,?)",
+                (tid, uid, name, token_hash, prefix, utcnow().isoformat()),
+            )
+        row = self._db.execute(f"SELECT {self.TOKEN_COLS} FROM api_tokens WHERE id=?", (tid,)).fetchone()
+        return self._token(row)
+
+    def api_tokens(self, uid: str) -> list[dict]:
+        rows = self._db.execute(f"SELECT {self.TOKEN_COLS} FROM api_tokens WHERE user_id=? ORDER BY created_at DESC",
+                                (uid,)).fetchall()
+        return [self._token(r) for r in rows]
+
+    def api_token_user(self, token_hash: str) -> dict | None:
+        """The active user that owns an API token, or None. Records the token's last use."""
+        row = self._db.execute(
+            f"SELECT t.id, {', '.join('u.' + c.strip() for c in USER_COLS.split(','))} FROM api_tokens t "
+            "JOIN users u ON u.id = t.user_id WHERE t.token_hash=? AND u.active=1",
+            (token_hash,),
+        ).fetchone()
+        if not row:
+            return None
+        with self._lock, self._db:
+            self._db.execute("UPDATE api_tokens SET last_used=? WHERE id=?", (utcnow().isoformat(), row[0]))
+        return self._user(row[1:])
+
+    def delete_api_token(self, uid: str, tid: str) -> bool:
+        with self._lock, self._db:
+            return self._db.execute("DELETE FROM api_tokens WHERE id=? AND user_id=?", (tid, uid)).rowcount > 0
+
+    def delete_api_tokens(self, uid: str) -> None:
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM api_tokens WHERE user_id=?", (uid,))
+
+    def delete_setting(self, key: str) -> None:
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM settings WHERE key=?", (key,))
 
     # ---- settings & audit -----------------------------------------------------
     def setting(self, key: str, default: str) -> str:

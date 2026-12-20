@@ -26,7 +26,8 @@ IntelGuard2 is a ground-up rebuild of the original **IntelGuard** (2024), which 
 | **Plan** | A hybrid planner picks and orders 18 checks: rules decide what *can* run, roles and **learned hit rates** decide what runs *first*. Every decision comes with a written reason. |
 | **Test** | Safe checks for HTTP headers, cookies, exposed `.git`/`.env`, TLS, anonymous FTP, unauthenticated Redis/MongoDB/Elasticsearch/Memcached/Docker/Kubelet/VNC, weak SSH algorithms, risky exposure, and opt-in error/boolean SQL injection detection. |
 | **Enrich** | Maps banners to CPEs, then pulls CVEs from **NVD**, actively exploited flags from **CISA KEV** and exploit likelihood from **FIRST EPSS** (cached on disk). |
-| **Explain** | Risk score 0–100, an attack-path narrative and a prioritized fix list, written by Claude when configured, otherwise by a deterministic template. |
+| **Explain** | Risk score 0–100, an attack-path narrative and a prioritized fix list. AI reports are on by default and stay dormant until an Anthropic API key is added; until then a deterministic template writes them. |
+| **Automate with AI** | A built-in **MCP server** (`intelguard mcp`) lets Claude and other AI assistants run scans, wait for results, read findings and reports, compare scans and set up monitoring, with the permissions of the person whose token they use. |
 | **Monitor** | Scheduled re-scans with diffs (new ports, new CVEs, fixed issues), a risk trend and asset inventory. |
 | **Team accounts** | Sign-up with admin approval (or open/closed registration), admin / analyst / viewer roles, an audit log of sign-ins and changes. |
 | **Triage files** | Static, explainable PE analysis (packers, W+X sections, injection APIs, suspicious strings, optional YARA), every indicator mapped to MITRE ATT&CK. Files are never executed. |
@@ -74,7 +75,7 @@ Registration has three modes, set on the **Users** page:
 - **Open**: sign-ups get in straight away with the default role (viewer unless you change it).
 - **Closed**: only admins create accounts.
 
-Passwords are hashed with scrypt, and sessions are random tokens stored only as hashes. Repeated failed sign-ins are throttled. Every sign-in, sign-up, user change, scan and monitoring change goes to the audit log. For scripts and CI, set `INTELGUARD_TOKEN` and send `Authorization: Bearer <token>`.
+Passwords are hashed with scrypt, and sessions are random tokens stored only as hashes. Repeated failed sign-ins are throttled. Every sign-in, sign-up, user change, scan and monitoring change goes to the audit log. For scripts, CI and AI assistants, each person creates **personal API tokens** on the Account page and sends `Authorization: Bearer igt_…`. A token acts with its owner's role, is logged under their name, stops working if the account is disabled, and cannot change passwords or mint more tokens.
 
 **Forgot a password or set a bad one?** Signed-in users change theirs under **Your account**. From the server's shell you can reset any account (this also re-enables it and signs out its sessions):
 
@@ -159,21 +160,41 @@ src/intelguard/
 web/          React frontend
 ```
 
+## AI
+
+### Claude-written reports
+
+AI reports are switched on out of the box but send nothing anywhere until a key is provided. An administrator can paste an Anthropic API key on **Settings ▸ AI reports** (it is verified with Anthropic, stored in the instance database and never shown again), or set `ANTHROPIC_API_KEY` on the server. From then on Claude writes each scan's executive summary, attack narrative and fix-first plan, grounded only in the structured findings. Without a key, or if a call fails, the template takes over, so scans never depend on it.
+
+### Let an AI assistant drive scans (MCP)
+
+`intelguard mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. It runs on the assistant's machine and talks to your IntelGuard2 instance over its API, so scans it starts appear live in the web app, follow your scope rules and land in the audit log.
+
+1. On the Account page, create an API token. The page shows the exact setup for Claude Code and Claude Desktop.
+2. On the assistant's machine: `pip install 'intelguard2[mcp]'`
+3. Add the server, for example in Claude Code:
+
+```bash
+claude mcp add intelguard --env INTELGUARD_URL=https://intelguard.example.internal --env INTELGUARD_API_TOKEN=igt_… -- intelguard mcp
+```
+
+Tools: `run_scan`, `start_scan`, `wait_for_scan`, `get_scan`, `get_finding`, `list_scans`, `list_assets`, `compare_scans`, `get_report` (Markdown, JSON, SARIF), `list_checks`, `list_monitoring`, `add_monitoring`, `set_monitoring_enabled` and `instance_status`. Public targets still need an explicit `authorized` flag and active (payload-sending) checks an explicit `active` flag; the server's instructions tell the assistant to set them only when you've confirmed. A viewer's token can read results but not start scans.
+
 ## Configuration
 
 All settings are environment variables.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `INTELGUARD_TOKEN` | unset | Optional API token for scripts and CI (`Authorization: Bearer …`, admin rights). People sign in with accounts. |
+| `INTELGUARD_TOKEN` | unset | Optional instance-wide API token with admin rights. Prefer personal tokens from the Account page. |
 | `INTELGUARD_HOME` | `~/.intelguard` | Database and intel cache directory (`/data` in Docker). |
-| `ANTHROPIC_API_KEY` | unset | Enables Claude-written reports. Locally you can instead sign in with `ant auth login`. |
+| `ANTHROPIC_API_KEY` | unset | Activates Claude-written reports (or add the key on the Settings page). Takes precedence over a key saved there. |
 | `INTELGUARD_MODEL` | `claude-opus-5-5` | Claude model used for reports. |
-| `INTELGUARD_NO_AI` | unset | Set to `1` to always use the template narrative. |
+| `INTELGUARD_NO_AI` | unset | Set to `1` to turn AI reports off entirely. |
 | `NVD_API_KEY` | unset | Higher NVD rate limits (optional; results are cached for 24 h). |
 | `INTELGUARD_SECURE_COOKIE` | unset | Set to `1` when serving over HTTPS behind a reverse proxy. |
 
-Without Claude credentials IntelGuard2 still works fully; reports use the built-in template.
+Without an Anthropic key IntelGuard2 still works fully; reports use the built-in template. For the MCP server, `INTELGUARD_URL` and `INTELGUARD_API_TOKEN` are read on the assistant's machine.
 
 ## CLI
 
@@ -184,6 +205,7 @@ intelguard binary FILE                 # static file triage
 intelguard history | report ID -f sarif | checks | learning
 intelguard serve [--host 0.0.0.0] [--port 8765]
 intelguard lab                         # local vulnerable lab
+intelguard mcp                         # MCP server for AI assistants (needs INTELGUARD_API_TOKEN)
 intelguard user list | create NAME --role analyst | reset-password NAME
 ```
 

@@ -9,8 +9,8 @@ services:
     volumes:
       - intelguard-data:/data
     environment:
-      INTELGUARD_TOKEN: ${INTELGUARD_TOKEN:-}               # optional API token for scripts/CI (people use accounts)
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # optional: Claude-written reports
+      INTELGUARD_TOKEN: ${INTELGUARD_TOKEN:-}               # optional instance-wide admin token; prefer personal tokens
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # optional: activates AI reports (or add the key in Settings)
       NVD_API_KEY: ${NVD_API_KEY:-}               # optional: higher NVD rate limits
       # INTELGUARD_SECURE_COOKIE: "1"                  # set when serving behind HTTPS
 volumes:

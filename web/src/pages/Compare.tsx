@@ -42,7 +42,7 @@ export default function Compare() {
         <div className="card mt-4"><Empty icon={<GitCompareArrows className="size-10" />} title="Pick two scans">Tip: open a scan and use “Compare” to diff it against the previous scan of the same host.</Empty></div>
       ) : (
         <>
-          {!sameHost && <div className="mt-4 rounded-xl border border-sev-medium/30 bg-sev-medium/10 px-4 py-2.5 text-sm text-sev-medium">These scans are of different hosts, so the diff compares two separate attack surfaces.</div>}
+          {!sameHost && <div className="mt-4 rounded-md border border-sev-medium/30 bg-sev-medium/10 px-4 py-2.5 text-sm text-sev-medium">These scans are of different hosts, so the diff compares two separate attack surfaces.</div>}
           <div className="mt-4 grid gap-4 md:grid-cols-3">
             <Card className="flex flex-col items-center"><div className="label mb-2">Baseline</div><RiskGauge score={cmp.a.risk_score} size={130} /><div className="mt-2 font-mono text-xs text-ink-400">{cmp.a.target}</div></Card>
             <Card className="flex flex-col items-center justify-center">

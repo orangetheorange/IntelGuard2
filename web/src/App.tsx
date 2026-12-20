@@ -44,12 +44,12 @@ function Shell() {
   const nav = isAdmin ? [...NAV.slice(0, -1), { to: "/users", label: "Users", icon: UsersIcon, end: false }, NAV[NAV.length - 1]] : NAV;
   return (
     <div className="flex h-full">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-ink-700/70 bg-ink-900/70 backdrop-blur md:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-ink-700 bg-ink-900 md:flex">
         <div className="flex items-center gap-2.5 px-5 py-5">
           <img src="/logo.svg" className="size-8" alt="" />
           <div>
             <div className="text-[17px] leading-none font-semibold tracking-tight">IntelGuard2</div>
-            <div className="mt-1 text-[10.5px] tracking-wide text-ink-400">exposure intelligence</div>
+            <div className="mt-1 text-[10.5px] tracking-wide text-ink-400">Exposure management</div>
           </div>
         </div>
         {canWrite && (
@@ -60,21 +60,21 @@ function Shell() {
         <nav className="mt-4 flex flex-col gap-0.5 px-3">
           {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => clsx(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition",
-              isActive ? "bg-gradient-to-r from-accent/15 to-transparent text-ink-100 shadow-[inset_2px_0_0_var(--color-accent)]" : "text-ink-400 hover:bg-ink-800 hover:text-ink-100")}>
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition",
+              isActive ? "bg-ink-800 font-medium text-ink-100 shadow-[inset_2px_0_0_var(--color-accent)]" : "text-ink-400 hover:bg-ink-800 hover:text-ink-100")}>
               <Icon className="size-4" /> {label}
             </NavLink>
           ))}
         </nav>
         <div className="mt-auto space-y-3 p-4">
           {running > 0 && (
-            <button onClick={() => navigate(`/scans/${ov!.running[0]}`)} className="flex w-full items-center gap-2 rounded-lg border border-accent-2/30 bg-accent-2/10 px-3 py-2 text-xs text-accent-2">
-              <Activity className="size-3.5 animate-pulse" /> {running} scan{running > 1 ? "s" : ""} running
+            <button onClick={() => navigate(`/scans/${ov!.running[0]}`)} className="flex w-full items-center gap-2 rounded-md border border-ink-700 bg-ink-850 px-3 py-2 text-xs text-ink-300 hover:bg-ink-800">
+              <Activity className="size-3.5 text-accent" /> {running} scan{running > 1 ? "s" : ""} running
             </button>
           )}
-          <div className="flex items-center gap-2.5 rounded-xl border border-ink-700/70 bg-ink-850 p-2">
+          <div className="flex items-center gap-2.5 rounded-md border border-ink-700 bg-ink-850 p-2">
             <Link to="/account" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg hover:opacity-90" title="Your account">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-accent/30 to-accent-2/20 text-xs font-semibold uppercase">{user.username.slice(0, 2)}</span>
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-ink-700 text-xs font-semibold uppercase text-ink-100">{user.username.slice(0, 2)}</span>
               <span className="min-w-0">
                 <span className="block truncate text-sm leading-tight">{user.username}</span>
                 <RoleBadge role={user.role} />
@@ -90,7 +90,7 @@ function Shell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-ink-700/70 px-4 py-3 md:hidden">
+        <header className="flex items-center justify-between border-b border-ink-700 px-4 py-3 md:hidden">
           <div className="flex items-center gap-2"><img src="/logo.svg" className="size-7" alt="" /><span className="font-semibold">IntelGuard2</span></div>
           <select className="input w-auto" onChange={(e) => navigate(e.target.value)} defaultValue="">
             <option value="" disabled>Navigate…</option>
