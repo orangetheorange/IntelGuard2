@@ -55,7 +55,7 @@ class FTPAnonymous(Check):
                 writer.write(b"USER anonymous\r\n")
                 await writer.drain()
                 await asyncio.wait_for(reader.readline(), ctx.timeout)
-                writer.write(b"PASS vigil@example.invalid\r\n")
+                writer.write(b"PASS intelguard@example.invalid\r\n")
                 await writer.drain()
                 resp = (await asyncio.wait_for(reader.readline(), ctx.timeout)).decode(errors="replace")
                 writer.write(b"QUIT\r\n")
@@ -337,7 +337,7 @@ class SSHAlgorithms(Check):
         out = []
         for svc in services:
             try:
-                data = await _exchange(ctx.host, svc.port, b"SSH-2.0-Vigil_0.1\r\n", ctx.timeout, read=8192)
+                data = await _exchange(ctx.host, svc.port, b"SSH-2.0-IntelGuard2_0.1\r\n", ctx.timeout, read=8192)
             except (TimeoutError, OSError):
                 continue
             algos = parse_kexinit(data)

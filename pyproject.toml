@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "vigil-security"
+name = "intelguard2"
 version = "0.1.0"
 description = "Adaptive, explainable exposure assessment for blue teams: the successor to IntelGuard."
 readme = "README.md"
@@ -35,14 +35,14 @@ yara = ["yara-python>=4.5"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6", "anthropic>=0.70"]
 
 [project.scripts]
-vigil = "vigil.cli:app"
+intelguard = "intelguard.cli:app"
 
 [project.urls]
 Homepage = "https://github.com/orangetheorange/IntelGuard2"
 Predecessor = "https://github.com/orangetheorange/IntelGuard"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/vigil"]
+packages = ["src/intelguard"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -1,7 +1,7 @@
 """The adaptive scan planner (InterGuardNet's successor).
 
 IntelGuard trained a seq2seq transformer to emit an Nmap command string, found
-it unstable, and fell back to a lookup table. Vigil's planner is a hybrid that
+it unstable, and fell back to a lookup table. IntelGuard2's planner is a hybrid that
 keeps the good parts of both:
 
 * **Rules** decide what is *applicable* (a check only runs against services it

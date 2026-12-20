@@ -1,7 +1,7 @@
 import pytest
 
-from vigil.models import TargetKind
-from vigil.targets import ScopeError, TargetError, authorize, expand, in_scope, parse_target
+from intelguard.models import TargetKind
+from intelguard.targets import ScopeError, TargetError, authorize, expand, in_scope, parse_target
 
 
 @pytest.mark.parametrize(

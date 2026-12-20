@@ -1,6 +1,6 @@
 """Target parsing and scope enforcement.
 
-IntelGuard classified input with three regexes and let anything through. Vigil
+IntelGuard classified input with three regexes and let anything through. IntelGuard2
 parses strictly (IP, CIDR, domain, URL), and refuses to touch a public target
 unless the operator has explicitly asserted authorization or listed it in a
 scope file.
@@ -127,6 +127,6 @@ def authorize(target: Target, *, authorized: bool = False, scope: Iterable[str] 
     if authorized:
         return
     raise ScopeError(
-        f"{target.host} is a public target. Vigil only scans public hosts you are authorized to test: "
+        f"{target.host} is a public target. IntelGuard2 only scans public hosts you are authorized to test: "
         "pass --authorized (CLI) / authorized=true (API), or list it in a scope file."
     )

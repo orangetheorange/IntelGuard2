@@ -1,17 +1,17 @@
-# Self-hosted Vigil: `docker compose up -d`, then open http://localhost:8765
+# Self-hosted IntelGuard2: `docker compose up -d`, then open http://localhost:8765
 services:
-  vigil:
+  intelguard:
     build: .
-    image: vigil:latest
+    image: intelguard:latest
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8765:8765"   # remove "127.0.0.1:" to expose on your LAN (set VIGIL_TOKEN first!)
+      - "127.0.0.1:8765:8765"   # remove "127.0.0.1:" to expose on your LAN (set INTELGUARD_TOKEN first!)
     volumes:
-      - vigil-data:/data
+      - intelguard-data:/data
     environment:
-      VIGIL_TOKEN: ${VIGIL_TOKEN:-}               # access token for the web UI/API (strongly recommended)
+      INTELGUARD_TOKEN: ${INTELGUARD_TOKEN:-}               # access token for the web UI/API (strongly recommended)
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # optional: Claude-written reports
       NVD_API_KEY: ${NVD_API_KEY:-}               # optional: higher NVD rate limits
-      # VIGIL_SECURE_COOKIE: "1"                  # set when serving behind HTTPS
+      # INTELGUARD_SECURE_COOKIE: "1"                  # set when serving behind HTTPS
 volumes:
-  vigil-data:
+  intelguard-data:

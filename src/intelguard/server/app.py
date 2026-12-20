@@ -1,6 +1,6 @@
-"""Vigil self-hosted service: REST + Server-Sent Events API and the bundled web app.
+"""IntelGuard2 self-hosted service: REST + Server-Sent Events API and the bundled web app.
 
-Run with `vigil serve` (or the Docker image). Set VIGIL_TOKEN to require a login.
+Run with `intelguard serve` (or the Docker image). Set INTELGUARD_TOKEN to require a login.
 """
 
 from __future__ import annotations
@@ -27,19 +27,19 @@ from ..binary import analyze_bytes
 from ..checks import all_checks
 from ..engine import run_scan
 from ..models import ScanResult, Severity, utcnow
-from ..paths import vigil_home
+from ..paths import intelguard_home
 from ..report import RENDERERS
 from ..store import Store, diff
 from ..targets import ScopeError, TargetError, TargetKind, authorize, parse_target
 
-log = logging.getLogger("vigil.server")
-WEB_DIST = Path(os.environ.get("VIGIL_WEB_DIST", Path(__file__).parent / "web"))
+log = logging.getLogger("intelguard.server")
+WEB_DIST = Path(os.environ.get("INTELGUARD_WEB_DIST", Path(__file__).parent / "web"))
 MAX_UPLOAD = 64 * 1024 * 1024
-COOKIE = "vigil_session"
+COOKIE = "intelguard_session"
 
 
 def _token() -> str | None:
-    return os.environ.get("VIGIL_TOKEN") or None
+    return os.environ.get("INTELGUARD_TOKEN") or None
 
 
 # ---------------------------------------------------------------- live events
@@ -92,7 +92,7 @@ async def lifespan(_: FastAPI):
         await task
 
 
-app = FastAPI(title="Vigil", version=__version__, lifespan=lifespan)
+app = FastAPI(title="IntelGuard2", version=__version__, lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -130,7 +130,7 @@ async def login(body: Login, response: Response) -> dict:
     if not hmac.compare_digest(body.token, token):
         raise HTTPException(401, "invalid token")
     response.set_cookie(COOKIE, token, httponly=True, samesite="strict", max_age=60 * 60 * 24 * 30,
-                        secure=os.environ.get("VIGIL_SECURE_COOKIE") == "1")
+                        secure=os.environ.get("INTELGUARD_SECURE_COOKIE") == "1")
     return {"ok": True}
 
 
@@ -158,11 +158,11 @@ async def system() -> dict:
                     or (Path.home() / ".config" / "anthropic").exists())
     return {
         "version": __version__,
-        "ai": {"sdk_installed": sdk, "credentials": ai_creds, "model": os.environ.get("VIGIL_MODEL", "claude-opus-5-5"),
-               "disabled": bool(os.environ.get("VIGIL_NO_AI"))},
+        "ai": {"sdk_installed": sdk, "credentials": ai_creds, "model": os.environ.get("INTELGUARD_MODEL", "claude-opus-5-5"),
+               "disabled": bool(os.environ.get("INTELGUARD_NO_AI"))},
         "nmap": shutil.which("nmap") is not None,
         "nvd_api_key": bool(os.environ.get("NVD_API_KEY")),
-        "data_dir": str(vigil_home()),
+        "data_dir": str(intelguard_home()),
         "auth": bool(_token()),
         "checks": len(all_checks()),
     }
@@ -284,7 +284,7 @@ async def report(scan_id: str, fmt: str) -> Response:
         return HTMLResponse(body, headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
     media = {"md": "text/markdown", "json": "application/json", "sarif": "application/sarif+json"}[fmt]
     return PlainTextResponse(body, media_type=media, headers={
-        "Content-Disposition": f'attachment; filename="vigil-{s.target.host}-{s.id}.{fmt}"'})
+        "Content-Disposition": f'attachment; filename="intelguard-{s.target.host}-{s.id}.{fmt}"'})
 
 
 @app.get("/api/compare")
@@ -428,5 +428,5 @@ def spa(path: str) -> Response:
     if index.exists():
         return FileResponse(index)
     return HTMLResponse(
-        "<h1>Vigil API is running</h1><p>The web app is not built. Run <code>npm ci &amp;&amp; npm run build</code> "
+        "<h1>IntelGuard2 API is running</h1><p>The web app is not built. Run <code>npm ci &amp;&amp; npm run build</code> "
         "in <code>web/</code>, or use the Docker image. API docs: <a href='/docs'>/docs</a>.</p>", status_code=200)

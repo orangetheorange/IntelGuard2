@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .models import ScanResult, new_id, utcnow
-from .paths import vigil_home
+from .paths import intelguard_home
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS scans (
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS plan_stats (
 
 class Store:
     def __init__(self, path: Path | str | None = None):
-        self.path = str(path or vigil_home() / "vigil.db")
+        self.path = str(path or intelguard_home() / "intelguard.db")
         self._lock = threading.Lock()
         self._db = sqlite3.connect(self.path, check_same_thread=False)
         self._db.executescript(SCHEMA)

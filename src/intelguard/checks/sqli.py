@@ -1,7 +1,7 @@
 """Active SQL-injection detection (requires --active).
 
 IntelGuard shelled out to a bundled copy of sqlmap at --level=3 --risk=2.
-Vigil does its own *detection only*: it never extracts data. For each query
+IntelGuard2 does its own *detection only*: it never extracts data. For each query
 parameter it sends three probes and compares responses:
 
 1. error-based: a lone quote, looking for database error signatures;

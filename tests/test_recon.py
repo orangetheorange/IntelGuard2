@@ -2,10 +2,10 @@ import struct
 
 import pytest
 
-from vigil.checks.services import parse_kexinit
-from vigil.recon.fingerprint import identify
-from vigil.recon.nmap import parse_xml
-from vigil.recon.portscan import parse_ports, scan_host
+from intelguard.checks.services import parse_kexinit
+from intelguard.recon.fingerprint import identify
+from intelguard.recon.nmap import parse_xml
+from intelguard.recon.portscan import parse_ports, scan_host
 
 
 @pytest.mark.parametrize(

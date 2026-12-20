@@ -1,6 +1,6 @@
-<p align="center"><img src="web/public/logo.svg" width="72" alt="Vigil logo"></p>
+<p align="center"><img src="web/public/logo.svg" width="72" alt="IntelGuard2 logo"></p>
 
-<h1 align="center">Vigil</h1>
+<h1 align="center">IntelGuard2</h1>
 
 <p align="center"><b>Adaptive, explainable exposure assessment for blue teams.</b><br>
 A self-hosted web service that finds what you expose, works out what matters, and tells you what to fix first.</p>
@@ -13,9 +13,9 @@ A self-hosted web service that finds what you expose, works out what matters, an
 
 ---
 
-Vigil is the ground-up successor to **IntelGuard**, which won **Silver at the CAN AI Challenge 2025** (Team Medjays). It keeps IntelGuard's central idea, *let the combination of open ports drive what gets tested and learn from every scan*, and rebuilds everything around it: a real web app, a planner that explains itself, live threat intelligence, and reports a security lead can act on.
+IntelGuard2 is a ground-up rebuild of the original **IntelGuard** (2024), which won **Silver at the CAN AI Challenge 2025** (Team Medjays). It keeps the original's central idea, *let the combination of open ports drive what gets tested and learn from every scan*, and rebuilds everything around it: a real web app, a planner that explains itself, live threat intelligence, and reports a security lead can act on.
 
-> **Use it only on systems you own or are explicitly authorized to test.** Vigil refuses public targets unless you confirm authorization or provide a scope file.
+> **Use it only on systems you own or are explicitly authorized to test.** IntelGuard2 refuses public targets unless you confirm authorization or provide a scope file.
 
 ## What it does
 
@@ -31,9 +31,9 @@ Vigil is the ground-up successor to **IntelGuard**, which won **Silver at the CA
 | **Triage files** | Static, explainable PE analysis (packers, W+X sections, injection APIs, suspicious strings, optional YARA), every indicator mapped to MITRE ATT&CK. Files are never executed. |
 | **Report** | HTML, Markdown, JSON and **SARIF** (for GitHub code scanning and other SIEM/ASPM tools). |
 
-## IntelGuard → Vigil
+## What changed since the original
 
-| | IntelGuard (2024) | Vigil |
+| | IntelGuard (2024) | IntelGuard2 |
 |---|---|---|
 | Interface | Desktop Tkinter window | Self-hosted web app (React SPA + FastAPI), live progress over SSE, works for a whole team |
 | Scanning | `nmap` subprocess + regex on text output | Built-in async scanner, Nmap XML when available |
@@ -53,31 +53,31 @@ Vigil is the ground-up successor to **IntelGuard**, which won **Silver at the CA
 
 ```bash
 git clone https://github.com/orangetheorange/IntelGuard2 && cd IntelGuard2
-VIGIL_TOKEN=$(openssl rand -hex 16) docker compose up -d --build
+INTELGUARD_TOKEN=$(openssl rand -hex 16) docker compose up -d --build
 ```
 
-Open <http://localhost:8765> and sign in with the token. Data is kept in the `vigil-data` volume.
+Open <http://localhost:8765> and sign in with the token. Data is kept in the `intelguard-data` volume.
 
 ### From source
 
 ```bash
 pip install -e ".[ai]"            # Python 3.11+
 cd web && npm ci && npm run build && cd ..
-vigil serve                        # http://127.0.0.1:8765
+intelguard serve                        # http://127.0.0.1:8765
 ```
 
 ### Try it safely: the built-in lab
 
-Vigil ships a deliberately vulnerable lab that listens on **127.0.0.1 only** (an old Apache-style web app with SQL injection and leaked `.env`/`.git`, an unauthenticated Redis look-alike and an anonymous FTP look-alike):
+IntelGuard2 ships a deliberately vulnerable lab that listens on **127.0.0.1 only** (an old Apache-style web app with SQL injection and leaked `.env`/`.git`, an unauthenticated Redis look-alike and an anonymous FTP look-alike):
 
 ```bash
-vigil lab
+intelguard lab
 ```
 
 Then in another terminal, or from **New scan** in the web UI with *Active tests* on:
 
 ```bash
-vigil scan 'http://127.0.0.1:8080/item?id=1' --active
+intelguard scan 'http://127.0.0.1:8080/item?id=1' --active
 ```
 
 Expect about two dozen findings, including CISA KEV matches such as CVE-2021-41773 (Apache 2.4.49) and CVE-2022-0543 (Redis).
@@ -101,7 +101,7 @@ flowchart LR
 1. **Applicability.** A check only runs against services it understands, so scans stay safe and fast.
 2. **Roles.** A host with 88, 389 and 445 open is scored as a likely domain controller, and checks relevant to that role move up.
 3. **Learning.** Each (role, check) pair keeps a Beta posterior of how often it finds something. Checks that pay off on hosts like this one get scheduled earlier.
-4. **Explanation.** Every planned *and* skipped check lists its reasons, and Vigil shows the equivalent Nmap command for reproducibility.
+4. **Explanation.** Every planned *and* skipped check lists its reasons, and IntelGuard2 shows the equivalent Nmap command for reproducibility.
 
 ## Architecture
 
@@ -121,7 +121,7 @@ flowchart TB
 ```
 
 ```
-src/vigil/
+src/intelguard/
   recon/      async port scan, banner fingerprinting, Nmap XML
   planner/    role inference and adaptive check planning
   checks/     http, tls, services, sqli, cve
@@ -139,25 +139,25 @@ All settings are environment variables.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VIGIL_TOKEN` | unset | Access token for the web UI and API. **Set it before exposing Vigil beyond localhost.** |
-| `VIGIL_HOME` | `~/.vigil` | Database and intel cache directory (`/data` in Docker). |
+| `INTELGUARD_TOKEN` | unset | Access token for the web UI and API. **Set it before exposing IntelGuard2 beyond localhost.** |
+| `INTELGUARD_HOME` | `~/.intelguard` | Database and intel cache directory (`/data` in Docker). |
 | `ANTHROPIC_API_KEY` | unset | Enables Claude-written reports. Locally you can instead sign in with `ant auth login`. |
-| `VIGIL_MODEL` | `claude-opus-5-5` | Claude model used for reports. |
-| `VIGIL_NO_AI` | unset | Set to `1` to always use the template narrative. |
+| `INTELGUARD_MODEL` | `claude-opus-5-5` | Claude model used for reports. |
+| `INTELGUARD_NO_AI` | unset | Set to `1` to always use the template narrative. |
 | `NVD_API_KEY` | unset | Higher NVD rate limits (optional; results are cached for 24 h). |
-| `VIGIL_SECURE_COOKIE` | unset | Set to `1` when serving over HTTPS behind a reverse proxy. |
+| `INTELGUARD_SECURE_COOKIE` | unset | Set to `1` when serving over HTTPS behind a reverse proxy. |
 
-Without Claude credentials Vigil still works fully; reports use the built-in template.
+Without Claude credentials IntelGuard2 still works fully; reports use the built-in template.
 
 ## CLI
 
 ```text
-vigil scan TARGET [--ports top|1-1024|22,80] [--active] [--no-intel] [--nmap] [--scope FILE] [--authorized] [-o report.html]
-vigil plan 22,80/http,3306        # show what the planner would run, and why
-vigil binary FILE                 # static file triage
-vigil history | report ID -f sarif | checks | learning
-vigil serve [--host 0.0.0.0] [--port 8765]
-vigil lab                         # local vulnerable lab
+intelguard scan TARGET [--ports top|1-1024|22,80] [--active] [--no-intel] [--nmap] [--scope FILE] [--authorized] [-o report.html]
+intelguard plan 22,80/http,3306        # show what the planner would run, and why
+intelguard binary FILE                 # static file triage
+intelguard history | report ID -f sarif | checks | learning
+intelguard serve [--host 0.0.0.0] [--port 8765]
+intelguard lab                         # local vulnerable lab
 ```
 
 Targets can be an IP, a hostname, a URL or a CIDR range (up to /24).
@@ -172,7 +172,7 @@ cd web && npm ci && npm run dev    # Vite dev server proxies /api to :8765
 
 ## Credits
 
-Vigil continues **IntelGuard** by Team Medjays (Y. Mok and O. Yu), Silver, CAN AI Challenge 2025. Threat intelligence comes from the NIST National Vulnerability Database, CISA's Known Exploited Vulnerabilities catalog and FIRST's EPSS.
+IntelGuard2 continues the original **IntelGuard** by Team Medjays (Y. Mok and O. Yu), Silver, CAN AI Challenge 2025. Threat intelligence comes from the NIST National Vulnerability Database, CISA's Known Exploited Vulnerabilities catalog and FIRST's EPSS.
 
 ## License
 

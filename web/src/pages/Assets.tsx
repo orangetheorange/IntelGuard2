@@ -9,7 +9,7 @@ export default function Assets() {
   const navigate = useNavigate();
   return (
     <>
-      <PageHeader title="Assets" subtitle="Every host Vigil has assessed, ranked by current risk." actions={<Link to="/scan/new" className="btn-primary">Add asset</Link>} />
+      <PageHeader title="Assets" subtitle="Every host IntelGuard2 has assessed, ranked by current risk." actions={<Link to="/scan/new" className="btn-primary">Add asset</Link>} />
       {error && <ErrorBox>{error}</ErrorBox>}
       {loading && !data ? <div className="flex justify-center py-16"><Spinner /></div> : !data?.length ? (
         <div className="card"><Empty icon={<Server className="size-10" />} title="No assets yet">Assets appear after their first completed scan.</Empty></div>

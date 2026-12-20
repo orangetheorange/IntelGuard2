@@ -1,6 +1,6 @@
 """A deliberately vulnerable lab that listens on 127.0.0.1 only.
 
-`vigil lab` starts it so you can demo and test Vigil without touching anyone
+`intelguard lab` starts it so you can demo and test IntelGuard2 without touching anyone
 else's systems. Every service here is fake and harmless:
 
 * HTTP (8080): old Apache banner, no security headers, insecure cookie,

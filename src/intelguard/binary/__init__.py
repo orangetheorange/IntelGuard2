@@ -2,7 +2,7 @@
 
 IntelGuard fed five whole-file numbers (size, sections, entry point, imports,
 entropy) into a regression trained on a ChatGPT-generated dataset, then reported
-"99.9% accuracy" on that same synthetic distribution. Vigil instead reports
+"99.9% accuracy" on that same synthetic distribution. IntelGuard2 instead reports
 *evidence*: each indicator is a concrete, verifiable property of the file
 (packer section names, writable+executable sections, process-injection API
 sets, embedded URLs...), mapped to MITRE ATT&CK, and combined with a noisy-OR

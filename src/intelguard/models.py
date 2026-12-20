@@ -1,4 +1,4 @@
-"""Core data model shared by every Vigil subsystem."""
+"""Core data model shared by every IntelGuard2 subsystem."""
 
 from __future__ import annotations
 
@@ -127,7 +127,7 @@ class Narrative(BaseModel):
     risk_rating: str
     attack_narrative: str
     prioritized_actions: list[dict[str, Any]] = Field(default_factory=list)
-    generated_by: str = "vigil-template"
+    generated_by: str = "intelguard-template"
 
 
 class ScanResult(BaseModel):

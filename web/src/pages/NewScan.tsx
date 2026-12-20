@@ -46,7 +46,7 @@ export default function NewScan() {
 
   return (
     <>
-      <PageHeader title="New scan" subtitle="Vigil finds open services, works out what the host is, and runs only the checks that apply." />
+      <PageHeader title="New scan" subtitle="IntelGuard2 finds open services, works out what the host is, and runs only the checks that apply." />
       <form onSubmit={submit} className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card title="Target">
@@ -84,7 +84,7 @@ export default function NewScan() {
             <Toggle checked={authorized} onChange={setAuthorized} label="I am authorized to scan this target"
               hint="Required for public hosts. Private and lab addresses are allowed without it." />
             <p className="mt-3 text-xs leading-relaxed text-ink-400">
-              Unauthorized scanning is illegal in many jurisdictions. Vigil refuses public targets unless you confirm authorization, and every scan is logged.
+              Unauthorized scanning is illegal in many jurisdictions. IntelGuard2 refuses public targets unless you confirm authorization, and every scan is logged.
             </p>
           </Card>
           {err && <ErrorBox>{err}</ErrorBox>}

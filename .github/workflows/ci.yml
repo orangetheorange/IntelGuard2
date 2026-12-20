@@ -43,9 +43,9 @@ jobs:
     needs: [python, web]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t vigil:ci .
+      - run: docker build -t intelguard:ci .
       - name: Smoke test
         run: |
-          docker run -d --name vigil -p 8765:8765 vigil:ci
+          docker run -d --name intelguard -p 8765:8765 intelguard:ci
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
           curl -fs http://127.0.0.1:8765/ | grep -q '<div id="root">'

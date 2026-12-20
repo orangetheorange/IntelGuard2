@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.delenv("VIGIL_TOKEN", raising=False)
-    from vigil.server.app import app
+    monkeypatch.delenv("INTELGUARD_TOKEN", raising=False)
+    from intelguard.server.app import app
 
     with TestClient(app) as c:
         yield c
@@ -27,8 +27,8 @@ def test_public_scan_requires_authorization(client):
 
 
 def test_scan_lifecycle_against_lab(client):
+    from intelguard import lab
     from tests.conftest import free_port
-    from vigil import lab
 
     ports = {"http": free_port(), "redis": free_port(), "ftp": free_port()}
     loop = asyncio.new_event_loop()
@@ -92,8 +92,8 @@ def test_binary_upload(client):
 
 
 def test_token_auth(monkeypatch):
-    monkeypatch.setenv("VIGIL_TOKEN", "s3cret")
-    from vigil.server.app import app
+    monkeypatch.setenv("INTELGUARD_TOKEN", "s3cret")
+    from intelguard.server.app import app
 
     with TestClient(app) as c:
         assert c.get("/api/scans").status_code == 401

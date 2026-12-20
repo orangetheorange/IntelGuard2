@@ -16,7 +16,7 @@ export default function Planner() {
 
   return (
     <>
-      <PageHeader title="Planner brain" subtitle="The successor to IntelGuard's InterGuardNet: rules decide what can run, host roles and learned hit rates decide the order." />
+      <PageHeader title="Planner brain" subtitle="The successor to the original IntelGuard's InterGuardNet: rules decide what can run, host roles and learned hit rates decide the order." />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="How planning works" className="lg:col-span-1">
           <ol className="space-y-3 text-sm text-ink-300">

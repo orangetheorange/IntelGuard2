@@ -1,7 +1,7 @@
 """Risk scoring and the executive narrative.
 
 IntelGuard loaded a 7B DeepSeek model locally (16 GB+ RAM) and asked it for
-free text. Vigil asks Claude for a *schema-constrained* narrative grounded only
+free text. IntelGuard2 asks Claude for a *schema-constrained* narrative grounded only
 in the structured findings, and falls back to a deterministic template when no
 API credentials are configured, when the call fails, or when the model declines.
 """
@@ -44,7 +44,7 @@ def template_narrative(scan: ScanResult) -> Narrative:
                    "Keep software patched and re-scan after changes.")
     else:
         summary = (f"{scan.target.host} looks like {roles} and exposes {len(scan.services)} service(s). "
-                   f"Vigil found {len(scan.findings)} issue(s): {counts['critical']} critical, {counts['high']} high, "
+                   f"IntelGuard2 found {len(scan.findings)} issue(s): {counts['critical']} critical, {counts['high']} high, "
                    f"{counts['medium']} medium. Overall risk is {rating} ({scan.risk_score}/100).")
         if any(f.kev for f in scan.findings):
             summary += " At least one vulnerability is on CISA's Known Exploited list, so patch it first."
@@ -68,7 +68,7 @@ def template_narrative(scan: ScanResult) -> Narrative:
     return Narrative(
         executive_summary=summary, risk_rating=rating,
         attack_narrative=" ".join(narrative_bits) or "No viable attack path was identified from the exposed surface.",
-        prioritized_actions=actions, generated_by="vigil-template",
+        prioritized_actions=actions, generated_by="intelguard-template",
     )
 
 
@@ -97,7 +97,7 @@ NARRATIVE_SCHEMA = {
     "additionalProperties": False,
 }
 
-SYSTEM_PROMPT = """You are the reporting engine of Vigil, a defensive exposure-assessment tool used by blue teams \
+SYSTEM_PROMPT = """You are the reporting engine of IntelGuard2, a defensive exposure-assessment tool used by blue teams \
 on systems they own or are authorized to test. You turn structured scan results into a concise report for an IT \
 owner who must decide what to fix first.
 
@@ -128,12 +128,12 @@ def ai_narrative(scan: ScanResult, model: str | None = None) -> Narrative | None
         import anthropic
     except ImportError:
         return None
-    if os.environ.get("VIGIL_NO_AI"):
+    if os.environ.get("INTELGUARD_NO_AI"):
         return None
     try:
         client = anthropic.Anthropic()
         response = client.beta.messages.create(
-            model=model or os.environ.get("VIGIL_MODEL", DEFAULT_MODEL),
+            model=model or os.environ.get("INTELGUARD_MODEL", DEFAULT_MODEL),
             max_tokens=16000,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",

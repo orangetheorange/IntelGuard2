@@ -2,12 +2,12 @@ import json
 
 import httpx
 
-from vigil.engine import run_scan
-from vigil.intel import IntelClient, cpe_for, cve_findings
-from vigil.models import ScanStatus, Service
-from vigil.report import to_html, to_markdown, to_sarif
-from vigil.store import Store, diff
-from vigil.targets import parse_target
+from intelguard.engine import run_scan
+from intelguard.intel import IntelClient, cpe_for, cve_findings
+from intelguard.models import ScanStatus, Service
+from intelguard.report import to_html, to_markdown, to_sarif
+from intelguard.store import Store, diff
+from intelguard.targets import parse_target
 
 
 async def test_full_scan_against_lab(lab):
@@ -32,7 +32,7 @@ async def test_full_scan_against_lab(lab):
     assert "http.security-headers" in checks
     assert "http.version-disclosure" in checks
     assert scan.risk_score >= 90
-    assert scan.narrative and scan.narrative.generated_by == "vigil-template"
+    assert scan.narrative and scan.narrative.generated_by == "intelguard-template"
     assert scan.plan and {r.id for r in scan.plan.roles} >= {"web", "database"}
 
     kinds = [e["type"] for e in events]
@@ -56,7 +56,7 @@ async def test_full_scan_against_lab(lab):
 async def test_public_target_refused_without_authorization():
     import pytest
 
-    from vigil.targets import ScopeError
+    from intelguard.targets import ScopeError
 
     with pytest.raises(ScopeError):
         await run_scan(parse_target("1.1.1.1"), use_ai=False)
@@ -84,7 +84,7 @@ async def test_intel_enrichment_with_mocked_feeds(tmp_path):
             return httpx.Response(200, json={"data": [{"cve": "CVE-2021-41773", "epss": "0.97"}]})
         return httpx.Response(404)
 
-    from vigil.intel import Cache
+    from intelguard.intel import Cache
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         client = IntelClient(http, cache=Cache(tmp_path))

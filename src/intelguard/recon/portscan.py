@@ -61,7 +61,7 @@ async def _grab(host: str, port: int, timeout: float) -> tuple[bytes | None, boo
     """
     use_tls = port in TLS_PORTS
     attempts = [use_tls, not use_tls] if port in HTTP_PORTS else [use_tls]
-    http_probe = f"HEAD / HTTP/1.0\r\nHost: {host}\r\nUser-Agent: Vigil\r\n\r\n".encode()
+    http_probe = f"HEAD / HTTP/1.0\r\nHost: {host}\r\nUser-Agent: IntelGuard2\r\n\r\n".encode()
     for tls in attempts:
         writer = None
         try:

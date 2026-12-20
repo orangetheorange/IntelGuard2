@@ -41,9 +41,9 @@ function Login({ onDone }: { onDone: () => void }) {
       <form onSubmit={submit} className="card card-pad w-full max-w-sm animate-pop space-y-4">
         <div className="flex items-center gap-3">
           <img src="/logo.svg" className="size-10" alt="" />
-          <div><div className="text-lg font-semibold">Vigil</div><div className="text-xs text-ink-400">Sign in to this instance</div></div>
+          <div><div className="text-lg font-semibold">IntelGuard2</div><div className="text-xs text-ink-400">Sign in to this instance</div></div>
         </div>
-        <input type="password" autoFocus className="input" placeholder="Access token (VIGIL_TOKEN)" value={token} onChange={(e) => setToken(e.target.value)} />
+        <input type="password" autoFocus className="input" placeholder="Access token (INTELGUARD_TOKEN)" value={token} onChange={(e) => setToken(e.target.value)} />
         {err && <div className="text-sm text-sev-critical">{err}</div>}
         <button className="btn-primary w-full">Sign in</button>
       </form>
@@ -62,7 +62,7 @@ function Shell() {
         <div className="flex items-center gap-2.5 px-5 py-5">
           <img src="/logo.svg" className="size-8" alt="" />
           <div>
-            <div className="text-[17px] leading-none font-semibold tracking-tight">Vigil</div>
+            <div className="text-[17px] leading-none font-semibold tracking-tight">IntelGuard2</div>
             <div className="mt-1 text-[10.5px] tracking-wide text-ink-400">exposure intelligence</div>
           </div>
         </div>
@@ -98,7 +98,7 @@ function Shell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-ink-700/70 px-4 py-3 md:hidden">
-          <div className="flex items-center gap-2"><img src="/logo.svg" className="size-7" alt="" /><span className="font-semibold">Vigil</span></div>
+          <div className="flex items-center gap-2"><img src="/logo.svg" className="size-7" alt="" /><span className="font-semibold">IntelGuard2</span></div>
           <select className="input w-auto" onChange={(e) => navigate(e.target.value)} defaultValue="">
             <option value="" disabled>Navigate…</option>
             <option value="/scan/new">New scan</option>

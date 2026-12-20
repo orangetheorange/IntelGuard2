@@ -1,4 +1,4 @@
-"""`vigil` command-line interface."""
+"""`intelguard` command-line interface."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from .report import RENDERERS
 from .store import Store, diff
 from .targets import ScopeError, TargetError, TargetKind, load_scope, parse_target
 
-app = typer.Typer(help="Vigil: adaptive, explainable exposure assessment for blue teams.", no_args_is_help=True)
+app = typer.Typer(help="IntelGuard2: adaptive, explainable exposure assessment for blue teams.", no_args_is_help=True)
 console = Console()
 SEV_STYLE = {"critical": "bold white on red", "high": "bold red", "medium": "yellow", "low": "cyan", "info": "dim"}
 
@@ -133,7 +133,7 @@ def plan(services: Annotated[str, typer.Argument(help="Comma list of port[/name]
 @app.command()
 def binary(
     path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
-    yara: Annotated[Path | None, typer.Option(help="YARA rule file or directory (needs vigil[yara])")] = None,
+    yara: Annotated[Path | None, typer.Option(help="YARA rule file or directory (needs intelguard[yara])")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Static triage of an executable (PE fully supported)."""
@@ -193,8 +193,8 @@ def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
     """Start the web dashboard."""
     import uvicorn
 
-    console.print(f"Vigil dashboard on [bold]http://{host}:{port}[/]")
-    uvicorn.run("vigil.server.app:app", host=host, port=port, log_level="warning", proxy_headers=True)
+    console.print(f"IntelGuard2 dashboard on [bold]http://{host}:{port}[/]")
+    uvicorn.run("intelguard.server.app:app", host=host, port=port, log_level="warning", proxy_headers=True)
 
 
 @app.command()
@@ -203,14 +203,14 @@ def lab() -> None:
     from . import lab as lab_mod
 
     console.print("[yellow]Vulnerable lab listening on 127.0.0.1[/]: http :8080 · redis :6379 · ftp :2121")
-    console.print("Try: [bold]vigil scan 'http://127.0.0.1:8080/item?id=1' --active[/]   (Ctrl-C to stop)")
+    console.print("Try: [bold]intelguard scan 'http://127.0.0.1:8080/item?id=1' --active[/]   (Ctrl-C to stop)")
     with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(lab_mod.serve_forever())
 
 
 @app.command()
 def version() -> None:
-    typer.echo(json.dumps({"vigil": __version__}))
+    typer.echo(json.dumps({"intelguard": __version__}))
 
 
 if __name__ == "__main__":

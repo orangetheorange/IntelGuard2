@@ -1,6 +1,6 @@
 """Threat-intelligence enrichment: NVD CVEs, CISA KEV and FIRST EPSS.
 
-Every source is cached on disk (``$VIGIL_HOME/cache``) and every failure is
+Every source is cached on disk (``$INTELGUARD_HOME/cache``) and every failure is
 non-fatal: a scan without network access still completes, just without CVEs.
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 
 from ..models import Finding, Service, Severity
-from ..paths import vigil_home
+from ..paths import intelguard_home
 
 NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
@@ -89,7 +89,7 @@ def cpe_for(svc: Service) -> str | None:
 
 class Cache:
     def __init__(self, root: Path | None = None, ttl: float = 86400):
-        self.root = (root or vigil_home() / "cache")
+        self.root = (root or intelguard_home() / "cache")
         self.root.mkdir(parents=True, exist_ok=True)
         self.ttl = ttl
 

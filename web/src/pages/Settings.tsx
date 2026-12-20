@@ -19,26 +19,26 @@ export default function Settings() {
   const ai = s.ai.sdk_installed && s.ai.credentials && !s.ai.disabled;
   return (
     <>
-      <PageHeader title="Settings" subtitle="Instance status. Configure Vigil with environment variables (see the README or docker-compose.yml)." />
+      <PageHeader title="Settings" subtitle="Instance status. Configure IntelGuard2 with environment variables (see the README or docker-compose.yml)." />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Integrations">
           <Row ok={ai} title={`AI reports · ${s.ai.model}`}>
             {ai ? "Claude writes the executive summaries and fix-first plans." :
-              s.ai.disabled ? "Disabled with VIGIL_NO_AI." :
-              !s.ai.sdk_installed ? "Install the extra: pip install 'vigil-security[ai]'." :
+              s.ai.disabled ? "Disabled with INTELGUARD_NO_AI." :
+              !s.ai.sdk_installed ? "Install the extra: pip install 'intelguard2[ai]'." :
               "No Anthropic credentials found. Run `ant auth login` on this machine, or set ANTHROPIC_API_KEY. Until then reports use the built-in template."}
           </Row>
           <Row ok={s.nvd_api_key} title="NVD API key">
             {s.nvd_api_key ? "Higher NVD rate limits are enabled." : "Optional. Without NVD_API_KEY, CVE lookups are rate-limited but still work (results are cached for 24 h)."}
           </Row>
-          <Row ok={s.nmap} title="Nmap">{s.nmap ? "Available for deeper fingerprinting (`vigil scan --nmap`)." : "Optional. The built-in async scanner needs no root and no Nmap."}</Row>
+          <Row ok={s.nmap} title="Nmap">{s.nmap ? "Available for deeper fingerprinting (`intelguard scan --nmap`)." : "Optional. The built-in async scanner needs no root and no Nmap."}</Row>
         </Card>
         <Card title="Instance">
           <Row ok={s.auth} title="Access control">
-            {s.auth ? "Login required (VIGIL_TOKEN is set)." : "Open to anyone who can reach this port. Set VIGIL_TOKEN before exposing Vigil beyond localhost."}
+            {s.auth ? "Login required (INTELGUARD_TOKEN is set)." : "Open to anyone who can reach this port. Set INTELGUARD_TOKEN before exposing IntelGuard2 beyond localhost."}
           </Row>
           <Row ok title="Data directory"><span className="font-mono">{s.data_dir}</span>: SQLite database and intel cache. Mount it as a volume to keep history.</Row>
-          <Row ok title="Version"><span className="font-mono">vigil {s.version}</span> · {s.checks} checks loaded</Row>
+          <Row ok title="Version"><span className="font-mono">IntelGuard2 {s.version}</span> · {s.checks} checks loaded</Row>
         </Card>
       </div>
     </>

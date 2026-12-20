@@ -1,7 +1,7 @@
 import os
 import struct
 
-from vigil.binary import analyze_bytes, noisy_or, shannon_entropy
+from intelguard.binary import analyze_bytes, noisy_or, shannon_entropy
 
 
 def build_pe(sections: list[tuple[bytes, int, bytes]], entry_section: int = 0) -> bytes:

@@ -1,5 +1,5 @@
-from vigil.models import Service
-from vigil.planner import build_plan, infer_roles
+from intelguard.models import Service
+from intelguard.planner import build_plan, infer_roles
 
 
 def svc(port, name, **kw):

@@ -20,7 +20,7 @@ export default function OverviewPage() {
         <PageHeader title="Overview" subtitle="Your exposure at a glance." />
         <div className="card card-pad">
           <Empty icon={<Radar className="size-14" />} title="No assets yet">
-            Run your first scan. Vigil maps the exposed services, infers what the host is from its port mix, and picks checks to match.
+            Run your first scan. IntelGuard2 maps the exposed services, infers what the host is from its port mix, and picks checks to match.
             <div className="mt-5"><Link to="/scan/new" className="btn-primary">Start a scan</Link></div>
           </Empty>
         </div>
