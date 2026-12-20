@@ -208,3 +208,25 @@ def test_cross_site_writes_refused(app_client):
     r = c.post("/api/schedules", json={"target": "127.0.0.1", "interval_hours": 24},
                headers={"Origin": "http://testserver"})
     assert r.status_code == 201
+
+
+def test_cli_user_commands(app_client):
+    from typer.testing import CliRunner
+
+    from intelguard.cli import app as cli
+
+    c = app_client
+    setup_admin(c)
+    runner = CliRunner()
+    r = runner.invoke(cli, ["user", "list"])
+    assert r.exit_code == 0 and "admin" in r.output
+    assert runner.invoke(cli, ["user", "reset-password", "nobody"]).exit_code == 1
+    # a weak password is rejected and re-prompted, then a good one is accepted
+    r = runner.invoke(cli, ["user", "reset-password", "admin"], input="short\nshort\nfresh long passphrase\nfresh long passphrase\n")
+    assert r.exit_code == 0, r.output
+    assert "at least 10" in r.output and "updated" in r.output
+    assert c.get("/api/scans").status_code == 401  # old session signed out
+    assert c.post("/api/auth/login", json={"username": "admin", "password": PW}).status_code == 401
+    assert c.post("/api/auth/login", json={"username": "admin", "password": "fresh long passphrase"}).status_code == 200
+    r = runner.invoke(cli, ["user", "create", "ops", "--role", "analyst"], input="night shift passphrase\nnight shift passphrase\n")
+    assert r.exit_code == 0 and "Created ops" in r.output

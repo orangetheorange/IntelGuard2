@@ -208,6 +208,72 @@ def lab() -> None:
         asyncio.run(lab_mod.serve_forever())
 
 
+user_app = typer.Typer(help="Manage web accounts from the server's shell (e.g. to recover a lost admin password).",
+                       no_args_is_help=True)
+app.add_typer(user_app, name="user")
+
+
+def _new_password(username: str) -> str:
+    from .auth import AccountError, check_password
+
+    while True:
+        pw = typer.prompt("New password", hide_input=True, confirmation_prompt=True)
+        try:
+            check_password(pw, username)
+            return pw
+        except AccountError as exc:
+            console.print(f"[red]{exc}[/]")
+
+
+@user_app.command("list")
+def user_list() -> None:
+    """List accounts."""
+    users = Store().users()
+    t = Table("Username", "Role", "Status", "Last sign-in")
+    for u in users:
+        status = "active" if u["active"] else ("pending" if not u["last_login"] else "disabled")
+        t.add_row(u["username"], u["role"], status, (u["last_login"] or "never")[:16].replace("T", " "))
+    console.print(t if users else "No accounts yet: open the web app to create the administrator.")
+
+
+@user_app.command("reset-password")
+def user_reset_password(username: str) -> None:
+    """Set a new password for USERNAME, re-enable the account and sign out all its sessions."""
+    from .auth import hash_password
+
+    store = Store()
+    found = store.user_with_password(username.strip().lower())
+    if not found:
+        console.print(f"[red]No account named {username!r}.[/] Existing: {', '.join(u['username'] for u in store.users()) or 'none'}")
+        raise typer.Exit(1)
+    user = found[0]
+    pw = _new_password(user["username"])
+    store.update_user(user["id"], password_hash=hash_password(pw), active=True)
+    store.delete_sessions(user["id"])
+    store.audit("cli", "user_updated", f"{user['username']}: password reset from the command line")
+    console.print(f"[green]Password for {user['username']} ({user['role']}) updated.[/] All of its sessions were signed out.")
+
+
+@user_app.command("create")
+def user_create(username: str, role: Annotated[str, typer.Option(help="admin, analyst or viewer")] = "admin") -> None:
+    """Create an account (useful for headless setup)."""
+    from .auth import ROLES, AccountError, hash_password, normalize_username
+
+    if role not in ROLES:
+        raise typer.BadParameter(f"role must be one of {', '.join(ROLES)}")
+    try:
+        name = normalize_username(username)
+    except AccountError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    pw = _new_password(name)
+    store = Store()
+    if not store.create_user(name, hash_password(pw), role):
+        console.print(f"[red]{name} already exists.[/] Use `intelguard user reset-password {name}`.")
+        raise typer.Exit(1)
+    store.audit("cli", "user_created", f"{name} as {role}")
+    console.print(f"[green]Created {name} ({role}).[/]")
+
+
 @app.command()
 def version() -> None:
     typer.echo(json.dumps({"intelguard": __version__}))

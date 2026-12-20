@@ -76,6 +76,14 @@ Registration has three modes, set on the **Users** page:
 
 Passwords are hashed with scrypt, and sessions are random tokens stored only as hashes. Repeated failed sign-ins are throttled. Every sign-in, sign-up, user change, scan and monitoring change goes to the audit log. For scripts and CI, set `INTELGUARD_TOKEN` and send `Authorization: Bearer <token>`.
 
+**Forgot a password or set a bad one?** Signed-in users change theirs under **Your account**. From the server's shell you can reset any account (this also re-enables it and signs out its sessions):
+
+```bash
+intelguard user list
+intelguard user reset-password <username>
+docker compose exec intelguard intelguard user reset-password <username>   # Docker
+```
+
 ### From source
 
 ```bash
@@ -176,6 +184,7 @@ intelguard binary FILE                 # static file triage
 intelguard history | report ID -f sarif | checks | learning
 intelguard serve [--host 0.0.0.0] [--port 8765]
 intelguard lab                         # local vulnerable lab
+intelguard user list | create NAME --role analyst | reset-password NAME
 ```
 
 Targets can be an IP, a hostname, a URL or a CIDR range (up to /24).
