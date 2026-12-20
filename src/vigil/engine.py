@@ -87,7 +87,7 @@ async def run_scan(
         await emit({"type": "plan", "plan": scan.plan.model_dump()})
 
         registry = all_checks()
-        headers = {"User-Agent": f"Vigil/{__version__} (+https://github.com/orangetheorange/vigil)"}
+        headers = {"User-Agent": f"Vigil/{__version__} (+https://github.com/orangetheorange/IntelGuard2)"}
         async with httpx.AsyncClient(verify=False, headers=headers, transport=http_transport,
                                      follow_redirects=True, timeout=8) as http:
             ctx = CheckContext(target=target, host=host, services=services, http=http, active=active)

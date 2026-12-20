@@ -162,7 +162,7 @@ def to_sarif(scan: ScanResult) -> str:
     sarif = {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
         "runs": [{"tool": {"driver": {"name": "Vigil", "version": __version__,
-                                      "informationUri": "https://github.com/orangetheorange/vigil",
+                                      "informationUri": "https://github.com/orangetheorange/IntelGuard2",
                                       "rules": list(rules.values())}},
                   "results": results}],
     }

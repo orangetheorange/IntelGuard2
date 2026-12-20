@@ -6,7 +6,7 @@
 A self-hosted web service that finds what you expose, works out what matters, and tells you what to fix first.</p>
 
 <p align="center">
-<a href="https://github.com/orangetheorange/vigil/actions"><img src="https://github.com/orangetheorange/vigil/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<a href="https://github.com/orangetheorange/IntelGuard2/actions"><img src="https://github.com/orangetheorange/IntelGuard2/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
 <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
 </p>
@@ -52,7 +52,7 @@ Vigil is the ground-up successor to **IntelGuard**, which won **Silver at the CA
 ### Docker (recommended)
 
 ```bash
-git clone https://github.com/orangetheorange/vigil && cd vigil
+git clone https://github.com/orangetheorange/IntelGuard2 && cd IntelGuard2
 VIGIL_TOKEN=$(openssl rand -hex 16) docker compose up -d --build
 ```
 
