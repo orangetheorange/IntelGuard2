@@ -1,0 +1,7 @@
+.git
+.venv
+**/__pycache__
+web/node_modules
+src/vigil/server/web
+.pytest_cache
+.ruff_cache

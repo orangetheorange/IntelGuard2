@@ -1,0 +1,179 @@
+<p align="center"><img src="web/public/logo.svg" width="72" alt="Vigil logo"></p>
+
+<h1 align="center">Vigil</h1>
+
+<p align="center"><b>Adaptive, explainable exposure assessment for blue teams.</b><br>
+A self-hosted web service that finds what you expose, works out what matters, and tells you what to fix first.</p>
+
+<p align="center">
+<a href="https://github.com/orangetheorange/vigil/actions"><img src="https://github.com/orangetheorange/vigil/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
+<img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
+</p>
+
+---
+
+Vigil is the ground-up successor to **IntelGuard**, which won **Silver at the CAN AI Challenge 2025** (Team Medjays). It keeps IntelGuard's central idea, *let the combination of open ports drive what gets tested and learn from every scan*, and rebuilds everything around it: a real web app, a planner that explains itself, live threat intelligence, and reports a security lead can act on.
+
+> **Use it only on systems you own or are explicitly authorized to test.** Vigil refuses public targets unless you confirm authorization or provide a scope file.
+
+## What it does
+
+| | |
+|---|---|
+| **Discover** | Async TCP connect scan (no root, no Nmap needed) with banner grabbing and service fingerprinting. Uses Nmap automatically if it is installed. |
+| **Understand** | Infers host roles (web server, database, domain controller, IoT…) from port combinations, using a noisy-OR over weighted signatures. |
+| **Plan** | A hybrid planner picks and orders 18 checks: rules decide what *can* run, roles and **learned hit rates** decide what runs *first*. Every decision comes with a written reason. |
+| **Test** | Safe checks for HTTP headers, cookies, exposed `.git`/`.env`, TLS, anonymous FTP, unauthenticated Redis/MongoDB/Elasticsearch/Memcached/Docker/Kubelet/VNC, weak SSH algorithms, risky exposure, and opt-in error/boolean SQL injection detection. |
+| **Enrich** | Maps banners to CPEs, then pulls CVEs from **NVD**, actively exploited flags from **CISA KEV** and exploit likelihood from **FIRST EPSS** (cached on disk). |
+| **Explain** | Risk score 0–100, an attack-path narrative and a prioritized fix list, written by Claude when configured, otherwise by a deterministic template. |
+| **Monitor** | Scheduled re-scans with diffs (new ports, new CVEs, fixed issues), a risk trend and asset inventory. |
+| **Triage files** | Static, explainable PE analysis (packers, W+X sections, injection APIs, suspicious strings, optional YARA), every indicator mapped to MITRE ATT&CK. Files are never executed. |
+| **Report** | HTML, Markdown, JSON and **SARIF** (for GitHub code scanning and other SIEM/ASPM tools). |
+
+## IntelGuard → Vigil
+
+| | IntelGuard (2024) | Vigil |
+|---|---|---|
+| Interface | Desktop Tkinter window | Self-hosted web app (React SPA + FastAPI), live progress over SSE, works for a whole team |
+| Scanning | `nmap` subprocess + regex on text output | Built-in async scanner, Nmap XML when available |
+| "AI" scan planning | Seq2seq model generating Nmap commands, unstable, replaced by a lookup table | Hybrid planner: rules + role inference + Bayesian (Beta-Bernoulli) learning per role × check, explainable |
+| Learning from scans | Planned ("refine future scan strategies") | Every finding updates the planner; inspect it on the *Planner brain* page |
+| Vulnerability data | None | NVD CVEs, CISA KEV, FIRST EPSS |
+| Web testing | Bundled sqlmap | Built-in, safe-by-default checks; SQLi detection is opt-in |
+| Malware analysis | Regression on ChatGPT-generated synthetic data | Indicator-based, explainable scoring mapped to ATT&CK, optional YARA |
+| Reports | Local 7B model text | Claude (structured output) with a template fallback; HTML/MD/JSON/SARIF |
+| Over time | Single run | Scan history, diffs, schedules, risk trend |
+| Safety | None | Scope enforcement, token auth, non-root container, refuses unauthorized public targets |
+| Quality | Manual | 51 tests, ruff, strict TypeScript, CI on Python 3.11–3.13, Docker smoke test |
+
+## Quick start
+
+### Docker (recommended)
+
+```bash
+git clone https://github.com/orangetheorange/vigil && cd vigil
+VIGIL_TOKEN=$(openssl rand -hex 16) docker compose up -d --build
+```
+
+Open <http://localhost:8765> and sign in with the token. Data is kept in the `vigil-data` volume.
+
+### From source
+
+```bash
+pip install -e ".[ai]"            # Python 3.11+
+cd web && npm ci && npm run build && cd ..
+vigil serve                        # http://127.0.0.1:8765
+```
+
+### Try it safely: the built-in lab
+
+Vigil ships a deliberately vulnerable lab that listens on **127.0.0.1 only** (an old Apache-style web app with SQL injection and leaked `.env`/`.git`, an unauthenticated Redis look-alike and an anonymous FTP look-alike):
+
+```bash
+vigil lab
+```
+
+Then in another terminal, or from **New scan** in the web UI with *Active tests* on:
+
+```bash
+vigil scan 'http://127.0.0.1:8080/item?id=1' --active
+```
+
+Expect about two dozen findings, including CISA KEV matches such as CVE-2021-41773 (Apache 2.4.49) and CVE-2022-0543 (Redis).
+
+## How the planner decides
+
+```mermaid
+flowchart LR
+  A[Open ports + banners] --> B[Fingerprint services]
+  B --> C[Infer host roles<br/>noisy-OR signatures]
+  B --> D{Rules:<br/>can this check apply?}
+  C --> E[Priority = base × role boost<br/>× learned hit rate]
+  D --> E
+  F[(Beta-Bernoulli stats<br/>per role × check)] --> E
+  E --> G[Run checks, budgeted]
+  G --> H[Findings + CVE/KEV/EPSS]
+  H --> F
+  H --> I[Risk score · narrative · fix list]
+```
+
+1. **Applicability.** A check only runs against services it understands, so scans stay safe and fast.
+2. **Roles.** A host with 88, 389 and 445 open is scored as a likely domain controller, and checks relevant to that role move up.
+3. **Learning.** Each (role, check) pair keeps a Beta posterior of how often it finds something. Checks that pay off on hosts like this one get scheduled earlier.
+4. **Explanation.** Every planned *and* skipped check lists its reasons, and Vigil shows the equivalent Nmap command for reproducibility.
+
+## Architecture
+
+```mermaid
+flowchart TB
+  UI[React 19 + Vite + Tailwind SPA] -- REST + SSE --> API[FastAPI]
+  CLI[Typer CLI] --> ENG
+  API --> ENG[Scan engine]
+  API --> SCHED[Scheduler]
+  SCHED --> ENG
+  ENG --> RECON[Async scanner / Nmap]
+  ENG --> PLAN[Planner]
+  ENG --> CHECKS[18 checks]
+  ENG --> INTEL[NVD · KEV · EPSS]
+  ENG --> NARR[Claude / template narrative]
+  ENG --> DB[(SQLite: scans, schedules, planner stats)]
+```
+
+```
+src/vigil/
+  recon/      async port scan, banner fingerprinting, Nmap XML
+  planner/    role inference and adaptive check planning
+  checks/     http, tls, services, sqli, cve
+  intel/      CPE mapping, NVD/KEV/EPSS client and cache
+  binary/     static PE triage
+  report/     risk scoring, narrative, HTML/MD/SARIF renderers
+  server/     FastAPI app (serves the built SPA)
+  engine.py   scan pipeline with live events
+web/          React frontend
+```
+
+## Configuration
+
+All settings are environment variables.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VIGIL_TOKEN` | unset | Access token for the web UI and API. **Set it before exposing Vigil beyond localhost.** |
+| `VIGIL_HOME` | `~/.vigil` | Database and intel cache directory (`/data` in Docker). |
+| `ANTHROPIC_API_KEY` | unset | Enables Claude-written reports. Locally you can instead sign in with `ant auth login`. |
+| `VIGIL_MODEL` | `claude-opus-5-5` | Claude model used for reports. |
+| `VIGIL_NO_AI` | unset | Set to `1` to always use the template narrative. |
+| `NVD_API_KEY` | unset | Higher NVD rate limits (optional; results are cached for 24 h). |
+| `VIGIL_SECURE_COOKIE` | unset | Set to `1` when serving over HTTPS behind a reverse proxy. |
+
+Without Claude credentials Vigil still works fully; reports use the built-in template.
+
+## CLI
+
+```text
+vigil scan TARGET [--ports top|1-1024|22,80] [--active] [--no-intel] [--nmap] [--scope FILE] [--authorized] [-o report.html]
+vigil plan 22,80/http,3306        # show what the planner would run, and why
+vigil binary FILE                 # static file triage
+vigil history | report ID -f sarif | checks | learning
+vigil serve [--host 0.0.0.0] [--port 8765]
+vigil lab                         # local vulnerable lab
+```
+
+Targets can be an IP, a hostname, a URL or a CIDR range (up to /24).
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+ruff check src tests && pytest
+cd web && npm ci && npm run dev    # Vite dev server proxies /api to :8765
+```
+
+## Credits
+
+Vigil continues **IntelGuard** by Team Medjays (Y. Mok and O. Yu), Silver, CAN AI Challenge 2025. Threat intelligence comes from the NIST National Vulnerability Database, CISA's Known Exploited Vulnerabilities catalog and FIRST's EPSS.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Responsible use: see [SECURITY.md](SECURITY.md).

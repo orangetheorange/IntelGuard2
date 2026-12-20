@@ -1,0 +1,17 @@
+# Self-hosted Vigil: `docker compose up -d`, then open http://localhost:8765
+services:
+  vigil:
+    build: .
+    image: vigil:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"   # remove "127.0.0.1:" to expose on your LAN (set VIGIL_TOKEN first!)
+    volumes:
+      - vigil-data:/data
+    environment:
+      VIGIL_TOKEN: ${VIGIL_TOKEN:-}               # access token for the web UI/API (strongly recommended)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # optional: Claude-written reports
+      NVD_API_KEY: ${NVD_API_KEY:-}               # optional: higher NVD rate limits
+      # VIGIL_SECURE_COOKIE: "1"                  # set when serving behind HTTPS
+volumes:
+  vigil-data:
