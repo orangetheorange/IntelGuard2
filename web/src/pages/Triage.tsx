@@ -3,11 +3,17 @@ import { FileSearch, UploadCloud } from "lucide-react";
 import { useRef, useState } from "react";
 import { Card, ErrorBox, PageHeader, RiskGauge, Spinner } from "../components/ui";
 import { api, type BinaryReport } from "../lib/api";
+import { ReadOnlyNotice, usePermissions } from "../lib/auth";
 
 const VERDICT: Record<string, string> = { clean: "text-accent", "low-risk": "text-sev-low", suspicious: "text-sev-medium", "malicious-likely": "text-sev-critical" };
 const wColor = (w: number) => (w >= 0.4 ? "var(--color-sev-critical)" : w >= 0.25 ? "var(--color-sev-high)" : w >= 0.1 ? "var(--color-sev-medium)" : "var(--color-sev-info)");
 
 export default function Triage() {
+  const { canWrite } = usePermissions();
+  return canWrite ? <TriageTool /> : <ReadOnlyNotice what="upload files for triage" />;
+}
+
+function TriageTool() {
   const [rep, setRep] = useState<BinaryReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);

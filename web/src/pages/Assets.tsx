@@ -2,14 +2,16 @@ import { Server } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Empty, ErrorBox, KevBadge, PageHeader, SevCountPills, Sparkline, Spinner } from "../components/ui";
 import type { Asset } from "../lib/api";
+import { usePermissions } from "../lib/auth";
 import { relTime, riskColor, useApi } from "../lib/hooks";
 
 export default function Assets() {
   const { data, error, loading } = useApi<Asset[]>("/assets", 10000);
   const navigate = useNavigate();
+  const { canWrite } = usePermissions();
   return (
     <>
-      <PageHeader title="Assets" subtitle="Every host IntelGuard2 has assessed, ranked by current risk." actions={<Link to="/scan/new" className="btn-primary">Add asset</Link>} />
+      <PageHeader title="Assets" subtitle="Every host IntelGuard2 has assessed, ranked by current risk." actions={canWrite && <Link to="/scan/new" className="btn-primary">Add asset</Link>} />
       {error && <ErrorBox>{error}</ErrorBox>}
       {loading && !data ? <div className="flex justify-center py-16"><Spinner /></div> : !data?.length ? (
         <div className="card"><Empty icon={<Server className="size-10" />} title="No assets yet">Assets appear after their first completed scan.</Empty></div>

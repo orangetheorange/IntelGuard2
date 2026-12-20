@@ -34,8 +34,13 @@ export default function Settings() {
           <Row ok={s.nmap} title="Nmap">{s.nmap ? "Available for deeper fingerprinting (`intelguard scan --nmap`)." : "Optional. The built-in async scanner needs no root and no Nmap."}</Row>
         </Card>
         <Card title="Instance">
-          <Row ok={s.auth} title="Access control">
-            {s.auth ? "Login required (INTELGUARD_TOKEN is set)." : "Open to anyone who can reach this port. Set INTELGUARD_TOKEN before exposing IntelGuard2 beyond localhost."}
+          <Row ok title="Accounts">
+            {s.auth.users} account{s.auth.users === 1 ? "" : "s"} · registration is <b className="text-ink-300">{s.auth.registration}</b>.
+            {" "}Admins manage users and sign-ups on the Users page.
+          </Row>
+          <Row ok={s.auth.api_token} title="API token">
+            {s.auth.api_token ? "INTELGUARD_TOKEN is set: scripts can call the API with an Authorization: Bearer header (admin rights)."
+              : "Optional. Set INTELGUARD_TOKEN to let scripts and CI call the API without a user account."}
           </Row>
           <Row ok title="Data directory"><span className="font-mono">{s.data_dir}</span>: SQLite database and intel cache. Mount it as a volume to keep history.</Row>
           <Row ok title="Version"><span className="font-mono">IntelGuard2 {s.version}</span> · {s.checks} checks loaded</Row>

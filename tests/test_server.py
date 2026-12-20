@@ -11,13 +11,15 @@ def client(monkeypatch):
     from intelguard.server.app import app
 
     with TestClient(app) as c:
+        r = c.post("/api/auth/setup", json={"username": "admin", "password": "correct horse battery"})
+        assert r.status_code == 200
         yield c
 
 
 def test_health_and_system(client):
     assert client.get("/api/health").json()["ok"]
     sysinfo = client.get("/api/system").json()
-    assert sysinfo["checks"] >= 15 and sysinfo["auth"] is False
+    assert sysinfo["checks"] >= 15 and sysinfo["auth"]["users"] == 1
 
 
 def test_public_scan_requires_authorization(client):
@@ -58,6 +60,8 @@ def test_scan_lifecycle_against_lab(client):
         body = client.get(f"/api/scans/{sid}").json()
         assert body["scan"]["status"] == "done"
         assert any(f["check_id"] == "redis.no-auth" for f in body["scan"]["findings"])
+        assert body["scan"]["created_by"] == "admin"
+        assert client.get("/api/scans").json()[0]["created_by"] == "admin"
 
         assets = client.get("/api/assets").json()
         assert assets[0]["host"] == "127.0.0.1"
@@ -91,15 +95,12 @@ def test_binary_upload(client):
     assert r.status_code == 200 and r.json()["file_type"].startswith("PE32")
 
 
-def test_token_auth(monkeypatch):
-    monkeypatch.setenv("INTELGUARD_TOKEN", "s3cret")
+def test_api_token_for_automation(monkeypatch):
+    monkeypatch.setenv("INTELGUARD_TOKEN", "s3cret-automation-token")
     from intelguard.server.app import app
 
     with TestClient(app) as c:
         assert c.get("/api/scans").status_code == 401
         assert c.get("/api/health").status_code == 200
-        assert c.get("/api/auth/status").json() == {"required": True, "authenticated": False}
-        assert c.post("/api/auth/login", json={"token": "nope"}).status_code == 401
-        assert c.post("/api/auth/login", json={"token": "s3cret"}).status_code == 200
-        assert c.get("/api/scans").status_code == 200  # cookie set
-        assert c.get("/api/scans", headers={"Authorization": "Bearer s3cret"}, cookies={}).status_code == 200
+        assert c.get("/api/scans", headers={"Authorization": "Bearer nope"}).status_code == 401
+        assert c.get("/api/scans", headers={"Authorization": "Bearer s3cret-automation-token"}).status_code == 200

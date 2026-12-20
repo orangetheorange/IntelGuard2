@@ -1,6 +1,8 @@
 """IntelGuard2 self-hosted service: REST + Server-Sent Events API and the bundled web app.
 
-Run with `intelguard serve` (or the Docker image). Set INTELGUARD_TOKEN to require a login.
+Run with `intelguard serve` (or the Docker image). The first visitor creates the
+administrator account; after that every API call needs a signed-in user (or the
+optional INTELGUARD_TOKEN for automation).
 """
 
 from __future__ import annotations
@@ -10,12 +12,14 @@ import contextlib
 import hmac
 import json
 import logging
+import math
 import os
 import shutil
 from collections import Counter
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
@@ -23,6 +27,22 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .. import __version__
+from ..auth import (
+    DUMMY_HASH,
+    MAX_PASSWORD,
+    REGISTRATION_MODES,
+    ROLE_HELP,
+    ROLES,
+    SESSION_TTL,
+    AccountError,
+    Throttle,
+    check_password,
+    hash_password,
+    new_session_token,
+    normalize_username,
+    token_hash,
+    verify_password,
+)
 from ..binary import analyze_bytes
 from ..checks import all_checks
 from ..engine import run_scan
@@ -71,7 +91,9 @@ async def _scheduler() -> None:
             for sch in store.due_schedules():
                 opts = sch["options"]
                 try:
-                    scan_id = launch(parse_target(sch["target"]), **opts)
+                    owner = sch.get("created_by")
+                    scan_id = launch(parse_target(sch["target"]), **opts,
+                                     created_by=f"{owner} · monitoring" if owner else "monitoring")
                     store.mark_schedule_run(sch["id"], scan_id, sch["interval_hours"])
                 except (TargetError, ScopeError) as exc:
                     log.warning("schedule %s disabled: %s", sch["id"], exc)
@@ -95,14 +117,50 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="IntelGuard2", version=__version__, lifespan=lifespan)
 
 
+PUBLIC = {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/register", "/api/auth/setup"}
+SELF_SERVICE = {"/api/auth/logout", "/api/auth/password"}
+ADMIN_ONLY = ("/api/users", "/api/audit", "/api/instance")
+READ_METHODS = {"GET", "HEAD", "OPTIONS"}
+API_USER = {"id": "api-token", "username": "api-token", "role": "admin", "active": True,
+            "created_at": None, "last_login": None}
+LOGIN_THROTTLE = Throttle(limit=5, window=15 * 60)
+SIGNUP_THROTTLE = Throttle(limit=5, window=60 * 60)
+
+
+def _resolve_user(request: Request) -> dict | None:
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("bearer "):
+        api_token = _token()
+        supplied = header[7:].strip()
+        return API_USER if api_token and supplied and hmac.compare_digest(supplied, api_token) else None
+    cookie = request.cookies.get(COOKIE)
+    return store.session_user(token_hash(cookie)) if cookie else None
+
+
+def _cross_origin(request: Request) -> bool:
+    """Reject cookie-authenticated writes from other sites (defence in depth on top of SameSite)."""
+    origin = request.headers.get("origin")
+    if not origin or "authorization" in request.headers:
+        return False
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+    return origin.split("://", 1)[-1] != host
+
+
 @app.middleware("http")
 async def auth(request: Request, call_next):
-    token = _token()
     path = request.url.path
-    if token and path.startswith("/api/") and path not in {"/api/health", "/api/auth/login", "/api/auth/status"}:
-        supplied = request.cookies.get(COOKIE) or request.headers.get("authorization", "").removeprefix("Bearer ").strip()
-        if not supplied or not hmac.compare_digest(supplied, token):
-            return JSONResponse({"detail": "authentication required"}, status_code=401)
+    request.state.user = None
+    if path.startswith("/api/"):
+        if request.method not in READ_METHODS and _cross_origin(request):
+            return JSONResponse({"detail": "cross-site request refused"}, status_code=403)
+        user = request.state.user = _resolve_user(request)
+        if path not in PUBLIC:
+            if user is None:
+                return JSONResponse({"detail": "authentication required"}, status_code=401)
+            if path.startswith(ADMIN_ONLY) and user["role"] != "admin":
+                return JSONResponse({"detail": "administrators only"}, status_code=403)
+            if request.method not in READ_METHODS and user["role"] == "viewer" and path not in SELF_SERVICE:
+                return JSONResponse({"detail": "your account is read-only"}, status_code=403)
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -110,34 +168,223 @@ async def auth(request: Request, call_next):
     return response
 
 
+def _me(request: Request) -> dict:
+    return request.state.user
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _registration() -> str:
+    return store.setting("registration", "approval")
+
+
+def _default_role() -> str:
+    return store.setting("default_role", "viewer")
+
+
+def _start_session(response: Response, user: dict) -> None:
+    token = new_session_token()
+    store.create_session(user["id"], token_hash(token), SESSION_TTL)
+    store.touch_login(user["id"])
+    response.set_cookie(COOKIE, token, httponly=True, samesite="strict", max_age=SESSION_TTL, path="/",
+                        secure=os.environ.get("INTELGUARD_SECURE_COOKIE") == "1")
+
+
+def _validated(username: str, password: str) -> str:
+    try:
+        name = normalize_username(username)
+        check_password(password, name)
+    except AccountError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return name
+
+
 # ---------------------------------------------------------------- auth
-class Login(BaseModel):
-    token: str
+class Credentials(BaseModel):
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=MAX_PASSWORD * 4)
 
 
 @app.get("/api/auth/status")
-async def auth_status(request: Request) -> dict:
-    token = _token()
-    ok = not token or hmac.compare_digest(request.cookies.get(COOKIE, ""), token)
-    return {"required": bool(token), "authenticated": ok}
+def auth_status(request: Request) -> dict:
+    return {"setup_required": store.count_users() == 0, "registration": _registration(), "user": _me(request)}
+
+
+@app.post("/api/auth/setup")
+def setup(body: Credentials, response: Response) -> dict:
+    """Create the first administrator. Only works while the instance has no accounts."""
+    name = _validated(body.username, body.password)
+    user = store.create_user(name, hash_password(body.password), "admin", only_if_empty=True)
+    if not user:
+        raise HTTPException(409, "This instance already has an administrator. Sign in instead.")
+    store.audit(name, "setup", "created the first administrator account")
+    _start_session(response, user)
+    return {"user": user}
+
+
+@app.post("/api/auth/register")
+def register(body: Credentials, request: Request, response: Response) -> dict:
+    if store.count_users() == 0:
+        raise HTTPException(409, "This instance has not been set up yet.")
+    mode = _registration()
+    if mode == "closed":
+        raise HTTPException(403, "Registration is closed. Ask an administrator to create an account for you.")
+    ip = _client_ip(request)
+    if SIGNUP_THROTTLE.blocked(f"ip:{ip}"):
+        raise HTTPException(429, "Too many sign-ups from this address. Try again later.")
+    name = _validated(body.username, body.password)
+    SIGNUP_THROTTLE.fail(f"ip:{ip}")
+    active = mode == "open"
+    role = _default_role()
+    user = store.create_user(name, hash_password(body.password), role, active=active)
+    if not user:
+        raise HTTPException(409, "That username is taken.")
+    store.audit(name, "register", f"as {role}" + ("" if active else ", awaiting approval") + f" from {ip}")
+    if not active:
+        return {"user": None, "pending": True}
+    _start_session(response, user)
+    return {"user": user, "pending": False}
 
 
 @app.post("/api/auth/login")
-async def login(body: Login, response: Response) -> dict:
-    token = _token()
-    if not token:
-        return {"ok": True}
-    if not hmac.compare_digest(body.token, token):
-        raise HTTPException(401, "invalid token")
-    response.set_cookie(COOKIE, token, httponly=True, samesite="strict", max_age=60 * 60 * 24 * 30,
-                        secure=os.environ.get("INTELGUARD_SECURE_COOKIE") == "1")
-    return {"ok": True}
+def login(body: Credentials, request: Request, response: Response) -> dict:
+    ip = _client_ip(request)
+    name = body.username.strip().lower()
+    keys = (f"ip:{ip}", f"user:{name}")
+    wait = LOGIN_THROTTLE.blocked(*keys)
+    if wait:
+        raise HTTPException(429, f"Too many failed sign-ins. Try again in {math.ceil(wait / 60)} min.")
+    found = store.user_with_password(name)
+    ok = verify_password(body.password, found[1] if found else DUMMY_HASH)
+    if not found or not ok:
+        LOGIN_THROTTLE.fail(*keys)
+        store.audit(name or "?", "login_failed", f"from {ip}")
+        raise HTTPException(401, "Wrong username or password.")
+    user = found[0]
+    if not user["active"]:
+        raise HTTPException(403, "Your account is waiting for an administrator to approve it.")
+    LOGIN_THROTTLE.reset(*keys)
+    _start_session(response, user)
+    store.audit(name, "login", f"from {ip}")
+    return {"user": store.user(user["id"])}
 
 
 @app.post("/api/auth/logout")
-async def logout(response: Response) -> dict:
-    response.delete_cookie(COOKIE)
+def logout(request: Request, response: Response) -> dict:
+    if cookie := request.cookies.get(COOKIE):
+        store.delete_session(token_hash(cookie))
+    response.delete_cookie(COOKIE, path="/")
     return {"ok": True}
+
+
+class PasswordChange(BaseModel):
+    current: str = Field(max_length=MAX_PASSWORD * 4)
+    new: str = Field(max_length=MAX_PASSWORD * 4)
+
+
+@app.post("/api/auth/password")
+def change_password(body: PasswordChange, request: Request) -> dict:
+    me = _me(request)
+    if me["id"] == API_USER["id"]:
+        raise HTTPException(400, "The API token has no password.")
+    if not verify_password(body.current, store.password_hash(me["id"]) or DUMMY_HASH):
+        raise HTTPException(403, "Your current password is wrong.")
+    _validated(me["username"], body.new)
+    store.update_user(me["id"], password_hash=hash_password(body.new))
+    store.delete_sessions(me["id"], keep=token_hash(request.cookies.get(COOKIE, "")))
+    store.audit(me["username"], "password_changed", "other sessions signed out")
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- user admin
+class NewUser(Credentials):
+    role: Literal["admin", "analyst", "viewer"] = "analyst"
+
+
+class UserPatch(BaseModel):
+    role: Literal["admin", "analyst", "viewer"] | None = None
+    active: bool | None = None
+    password: str | None = Field(default=None, max_length=MAX_PASSWORD * 4)
+
+
+@app.get("/api/users")
+def list_users() -> dict:
+    return {"users": store.users(), "roles": [{"id": r, "help": ROLE_HELP[r]} for r in ROLES]}
+
+
+@app.post("/api/users", status_code=201)
+def create_user(body: NewUser, request: Request) -> dict:
+    name = _validated(body.username, body.password)
+    user = store.create_user(name, hash_password(body.password), body.role)
+    if not user:
+        raise HTTPException(409, "That username is taken.")
+    store.audit(_me(request)["username"], "user_created", f"{name} as {body.role}")
+    return user
+
+
+@app.patch("/api/users/{uid}")
+def update_user(uid: str, body: UserPatch, request: Request) -> dict:
+    target = store.user(uid)
+    if not target:
+        raise HTTPException(404, "user not found")
+    demotes = target["role"] == "admin" and target["active"] and (
+        (body.role is not None and body.role != "admin") or body.active is False)
+    if demotes and store.count_active_admins() <= 1:
+        raise HTTPException(409, "IntelGuard2 needs at least one active administrator.")
+    pw_hash = None
+    if body.password is not None:
+        _validated(target["username"], body.password)
+        pw_hash = hash_password(body.password)
+    user = store.update_user(uid, role=body.role, active=body.active, password_hash=pw_hash)
+    if body.active is False or pw_hash:
+        store.delete_sessions(uid)
+    changes = [f"role → {body.role}" if body.role else "", "approved/enabled" if body.active else "",
+               "disabled" if body.active is False else "", "password reset" if pw_hash else ""]
+    store.audit(_me(request)["username"], "user_updated", f"{target['username']}: " + ", ".join(c for c in changes if c))
+    return user  # type: ignore[return-value]
+
+
+@app.delete("/api/users/{uid}")
+def delete_user(uid: str, request: Request) -> dict:
+    me = _me(request)
+    target = store.user(uid)
+    if not target:
+        raise HTTPException(404, "user not found")
+    if uid == me["id"]:
+        raise HTTPException(409, "You can't delete your own account.")
+    if target["role"] == "admin" and target["active"] and store.count_active_admins() <= 1:
+        raise HTTPException(409, "IntelGuard2 needs at least one active administrator.")
+    store.delete_user(uid)
+    store.audit(me["username"], "user_deleted", target["username"])
+    return {"ok": True}
+
+
+class InstanceSettings(BaseModel):
+    registration: Literal["open", "approval", "closed"] | None = None
+    default_role: Literal["analyst", "viewer"] | None = None
+
+
+@app.get("/api/instance")
+def get_instance() -> dict:
+    return {"registration": _registration(), "default_role": _default_role(), "modes": list(REGISTRATION_MODES)}
+
+
+@app.put("/api/instance")
+def put_instance(body: InstanceSettings, request: Request) -> dict:
+    if body.registration:
+        store.set_setting("registration", body.registration)
+    if body.default_role:
+        store.set_setting("default_role", body.default_role)
+    store.audit(_me(request)["username"], "settings_changed",
+                f"registration={_registration()}, default role={_default_role()}")
+    return get_instance()
+
+
+@app.get("/api/audit")
+def audit_log(limit: int = 200) -> list[dict]:
+    return store.audit_log(min(limit, 1000))
 
 
 # ---------------------------------------------------------------- system
@@ -163,7 +410,7 @@ async def system() -> dict:
         "nmap": shutil.which("nmap") is not None,
         "nvd_api_key": bool(os.environ.get("NVD_API_KEY")),
         "data_dir": str(intelguard_home()),
-        "auth": bool(_token()),
+        "auth": {"users": store.count_users(), "api_token": bool(_token()), "registration": _registration()},
         "checks": len(all_checks()),
     }
 
@@ -186,11 +433,11 @@ class ScanRequest(BaseModel):
 
 
 def launch(target, *, ports: str = "top", active: bool = False, authorized: bool = False, intel: bool = True,
-           ai: bool = True, max_checks: int | None = None) -> str:
+           ai: bool = True, max_checks: int | None = None, created_by: str | None = None) -> str:
     if target.kind is TargetKind.CIDR:
         raise TargetError("the web service scans one host at a time; use the CLI for CIDR sweeps")
     authorize(target, authorized=authorized)
-    scan = ScanResult(target=target)
+    scan = ScanResult(target=target, created_by=created_by)
     live = LIVE[scan.id] = Live()
     store.save(scan)
     task = asyncio.create_task(run_scan(
@@ -203,14 +450,16 @@ def launch(target, *, ports: str = "top", active: bool = False, authorized: bool
 
 
 @app.post("/api/scans", status_code=202)
-async def start_scan(req: ScanRequest) -> dict:
+async def start_scan(req: ScanRequest, request: Request) -> dict:
+    me = _me(request)["username"]
     try:
         sid = launch(parse_target(req.target), ports=req.ports, active=req.active, authorized=req.authorized,
-                     intel=req.intel, ai=req.ai, max_checks=req.max_checks)
+                     intel=req.intel, ai=req.ai, max_checks=req.max_checks, created_by=me)
     except TargetError as exc:
         raise HTTPException(422, str(exc)) from exc
     except ScopeError as exc:
         raise HTTPException(403, str(exc)) from exc
+    store.audit(me, "scan_started", f"{req.target}" + (" (active tests)" if req.active else ""))
     return {"id": sid}
 
 
@@ -220,6 +469,7 @@ def _summary(s: ScanResult) -> dict:
         "finished_at": s.finished_at, "status": s.status, "risk_score": s.risk_score,
         "findings": s.severity_counts(), "services": len(s.services),
         "kev": sum(f.kev for f in s.findings), "roles": [r.name for r in (s.plan.roles if s.plan else [])],
+        "created_by": s.created_by,
     }
 
 
@@ -238,9 +488,11 @@ async def get_scan(scan_id: str) -> dict:
 
 
 @app.delete("/api/scans/{scan_id}")
-async def delete_scan(scan_id: str) -> dict:
-    if not store.delete(scan_id):
+async def delete_scan(scan_id: str, request: Request) -> dict:
+    s = store.get(scan_id)
+    if not s or not store.delete(scan_id):
         raise HTTPException(404, "scan not found")
+    store.audit(_me(request)["username"], "scan_deleted", f"{s.target.host} ({scan_id})")
     return {"ok": True}
 
 
@@ -364,7 +616,7 @@ async def list_schedules() -> list[dict]:
 
 
 @app.post("/api/schedules", status_code=201)
-async def add_schedule(req: ScheduleRequest) -> dict:
+async def add_schedule(req: ScheduleRequest, request: Request) -> dict:
     try:
         t = parse_target(req.target)
         if t.kind is TargetKind.CIDR:
@@ -375,7 +627,9 @@ async def add_schedule(req: ScheduleRequest) -> dict:
     except ScopeError as exc:
         raise HTTPException(403, str(exc)) from exc
     opts = req.model_dump(exclude={"target", "interval_hours"})
-    return store.add_schedule(req.target, req.interval_hours, opts)
+    me = _me(request)["username"]
+    store.audit(me, "monitoring_added", f"{req.target} every {req.interval_hours:g} h")
+    return store.add_schedule(req.target, req.interval_hours, opts, created_by=me)
 
 
 class ScheduleToggle(BaseModel):
@@ -391,9 +645,11 @@ async def toggle_schedule(sid: str, body: ScheduleToggle) -> dict:
 
 
 @app.delete("/api/schedules/{sid}")
-async def delete_schedule(sid: str) -> dict:
-    if not store.delete_schedule(sid):
+async def delete_schedule(sid: str, request: Request) -> dict:
+    sch = store.schedule(sid)
+    if not sch or not store.delete_schedule(sid):
         raise HTTPException(404, "schedule not found")
+    store.audit(_me(request)["username"], "monitoring_removed", sch["target"])
     return {"ok": True}
 
 

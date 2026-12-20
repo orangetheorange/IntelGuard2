@@ -6,6 +6,7 @@ import { FindingList } from "../components/FindingList";
 import { SurfaceGraph } from "../components/SurfaceGraph";
 import { Card, ErrorBox, KevBadge, PageHeader, RiskGauge, SevCountPills, Spinner, Tabs } from "../components/ui";
 import { api, post, SEVERITIES, type Diff, type Finding, type Scan, type ScanEvent, type ScanPlan, type Service } from "../lib/api";
+import { usePermissions } from "../lib/auth";
 import { relTime } from "../lib/hooks";
 
 const STAGES = [
@@ -21,6 +22,7 @@ type Tab = "findings" | "report" | "services" | "plan" | "changes";
 export default function ScanDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { canWrite } = usePermissions();
   const [scan, setScan] = useState<Scan | null>(null);
   const [diff, setDiff] = useState<Diff | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -96,12 +98,13 @@ export default function ScanDetail() {
         title={<span className="font-mono">{scan.target.host}</span>}
         subtitle={<>
           {scan.target.kind.toUpperCase()} · scan <span className="font-mono">{scan.id}</span> · started {relTime(scan.started_at)}
+          {scan.created_by && <> by <span className="text-ink-300">{scan.created_by}</span></>}
           {scan.finished_at && !live && <> · took {Math.max(1, Math.round((new Date(scan.finished_at).getTime() - new Date(scan.started_at).getTime()) / 1000))}s</>}
         </>}
         actions={<>
           {diff?.previous_scan && <Link to={`/compare?a=${diff.previous_scan}&b=${scan.id}`} className="btn-ghost"><GitCompareArrows className="size-4" /> Compare</Link>}
-          <button onClick={rescan} disabled={live} className="btn-ghost"><RotateCw className="size-4" /> Re-scan</button>
-          <button onClick={remove} disabled={live} className="btn-ghost" title="Delete"><Trash2 className="size-4" /></button>
+          {canWrite && <button onClick={rescan} disabled={live} className="btn-ghost"><RotateCw className="size-4" /> Re-scan</button>}
+          {canWrite && <button onClick={remove} disabled={live} className="btn-ghost" title="Delete"><Trash2 className="size-4" /></button>}
         </>}
       />
 

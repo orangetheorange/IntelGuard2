@@ -21,12 +21,12 @@ export interface Target { raw: string; kind: string; host: string; url?: string 
 export interface Scan {
   id: string; target: Target; status: "queued" | "running" | "done" | "failed"; started_at: string; finished_at?: string | null;
   reachable?: boolean | null; services: Service[]; plan?: ScanPlan | null; findings: Finding[]; narrative?: Narrative | null;
-  risk_score: number; error?: string | null; options: Record<string, unknown>;
+  risk_score: number; error?: string | null; options: Record<string, unknown>; created_by?: string | null;
 }
 export type SevCounts = Record<Severity, number>;
 export interface ScanSummary {
   id: string; target: string; raw: string; started_at: string; finished_at?: string | null; status: Scan["status"];
-  risk_score: number; findings: SevCounts; services: number; kev: number; roles: string[];
+  risk_score: number; findings: SevCounts; services: number; kev: number; roles: string[]; created_by?: string | null;
 }
 export interface Asset extends ScanSummary {
   host: string; history: { id: string; at: string; risk: number }[]; ports: { port: number; name: string }[];
@@ -50,8 +50,16 @@ export interface Comparison {
 }
 export interface Schedule {
   id: string; target: string; interval_hours: number; options: Record<string, unknown>;
-  next_run: string; last_scan_id?: string | null; enabled: boolean;
+  next_run: string; last_scan_id?: string | null; enabled: boolean; created_by?: string | null;
 }
+export type Role = "admin" | "analyst" | "viewer";
+export type RegistrationMode = "open" | "approval" | "closed";
+export interface User {
+  id: string; username: string; role: Role; active: boolean; created_at: string | null; last_login: string | null;
+}
+export interface AuthStatus { setup_required: boolean; registration: RegistrationMode; user: User | null }
+export interface InstanceSettings { registration: RegistrationMode; default_role: Role; modes: RegistrationMode[] }
+export interface AuditEntry { at: string; actor: string; action: string; detail: string }
 export interface Indicator { id: string; title: string; weight: number; detail: string; attack: string[] }
 export interface BinaryReport {
   filename: string; size: number; md5: string; sha1: string; sha256: string; file_type: string; imphash?: string | null;
@@ -60,7 +68,8 @@ export interface BinaryReport {
   imports: Record<string, string[]>; yara_matches: string[]; strings_of_interest: string[];
 }
 export interface SystemInfo {
-  version: string; nmap: boolean; nvd_api_key: boolean; data_dir: string; auth: boolean; checks: number;
+  version: string; nmap: boolean; nvd_api_key: boolean; data_dir: string; checks: number;
+  auth: { users: number; api_token: boolean; registration: RegistrationMode };
   ai: { sdk_installed: boolean; credentials: boolean; model: string; disabled: boolean };
 }
 export interface CheckInfo { id: string; title: string; summary: string; active: boolean; roles: string[] }
@@ -98,3 +107,5 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const post = <T>(path: string, body: unknown) => api<T>(path, { method: "POST", body: JSON.stringify(body) });
+export const patch = <T>(path: string, body: unknown) => api<T>(path, { method: "PATCH", body: JSON.stringify(body) });
+export const put = <T>(path: string, body: unknown) => api<T>(path, { method: "PUT", body: JSON.stringify(body) });

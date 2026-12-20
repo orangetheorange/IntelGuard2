@@ -1,4 +1,4 @@
-"""SQLite persistence: scan history, planner statistics and scan-to-scan diffs."""
+"""SQLite persistence: scan history, planner statistics, accounts and scan-to-scan diffs."""
 
 from __future__ import annotations
 
@@ -37,7 +37,36 @@ CREATE TABLE IF NOT EXISTS plan_stats (
     hits INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (role, check_id)
 );
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    password TEXT NOT NULL,
+    role TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    last_login TEXT
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT ''
+);
 """
+
+USER_COLS = "id, username, role, active, created_at, last_login"
 
 
 class Store:
@@ -45,7 +74,12 @@ class Store:
         self.path = str(path or intelguard_home() / "intelguard.db")
         self._lock = threading.Lock()
         self._db = sqlite3.connect(self.path, check_same_thread=False)
+        self._db.execute("PRAGMA foreign_keys = ON")
         self._db.executescript(SCHEMA)
+        cols = {r[1] for r in self._db.execute("PRAGMA table_info(schedules)")}
+        if "created_by" not in cols:
+            with self._db:
+                self._db.execute("ALTER TABLE schedules ADD COLUMN created_by TEXT")
 
     def save(self, scan: ScanResult) -> None:
         with self._lock, self._db:
@@ -109,13 +143,13 @@ class Store:
         return self._db.execute("SELECT COUNT(*) FROM scans").fetchone()[0]
 
     # ---- schedules ----------------------------------------------------------
-    def add_schedule(self, target: str, interval_hours: float, options: dict) -> dict:
+    def add_schedule(self, target: str, interval_hours: float, options: dict, created_by: str | None = None) -> dict:
         sid = new_id()
         nxt = utcnow()
         with self._lock, self._db:
             self._db.execute(
-                "INSERT INTO schedules(id, target, interval_hours, options, next_run) VALUES (?,?,?,?,?)",
-                (sid, target, interval_hours, json.dumps(options), nxt.isoformat()),
+                "INSERT INTO schedules(id, target, interval_hours, options, next_run, created_by) VALUES (?,?,?,?,?,?)",
+                (sid, target, interval_hours, json.dumps(options), nxt.isoformat(), created_by),
             )
         return self.schedule(sid)  # type: ignore[return-value]
 
@@ -129,7 +163,8 @@ class Store:
     @staticmethod
     def _sched_row(r: tuple) -> dict:
         return {"id": r[0], "target": r[1], "interval_hours": r[2], "options": json.loads(r[3]),
-                "next_run": r[4], "last_scan_id": r[5], "enabled": bool(r[6])}
+                "next_run": r[4], "last_scan_id": r[5], "enabled": bool(r[6]),
+                "created_by": r[7] if len(r) > 7 else None}
 
     def due_schedules(self) -> list[dict]:
         now = utcnow().isoformat()
@@ -148,6 +183,116 @@ class Store:
     def delete_schedule(self, sid: str) -> bool:
         with self._lock, self._db:
             return self._db.execute("DELETE FROM schedules WHERE id=?", (sid,)).rowcount > 0
+
+    # ---- users --------------------------------------------------------------
+    @staticmethod
+    def _user(r: tuple | None) -> dict | None:
+        if not r:
+            return None
+        return {"id": r[0], "username": r[1], "role": r[2], "active": bool(r[3]),
+                "created_at": r[4], "last_login": r[5]}
+
+    def count_users(self) -> int:
+        return self._db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+
+    def create_user(self, username: str, password_hash: str, role: str, active: bool = True,
+                    only_if_empty: bool = False) -> dict | None:
+        """Insert a user. Returns None if the username is taken, or (with only_if_empty) if users exist."""
+        uid = new_id()
+        with self._lock, self._db:
+            if only_if_empty and self._db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+                return None
+            try:
+                self._db.execute(
+                    "INSERT INTO users(id, username, password, role, active, created_at) VALUES (?,?,?,?,?,?)",
+                    (uid, username, password_hash, role, int(active), utcnow().isoformat()),
+                )
+            except sqlite3.IntegrityError:
+                return None
+        return self.user(uid)
+
+    def user(self, uid: str) -> dict | None:
+        return self._user(self._db.execute(f"SELECT {USER_COLS} FROM users WHERE id=?", (uid,)).fetchone())
+
+    def user_with_password(self, username: str) -> tuple[dict, str] | None:
+        row = self._db.execute(f"SELECT {USER_COLS}, password FROM users WHERE username=?", (username,)).fetchone()
+        return (self._user(row[:6]), row[6]) if row else None  # type: ignore[return-value]
+
+    def password_hash(self, uid: str) -> str | None:
+        row = self._db.execute("SELECT password FROM users WHERE id=?", (uid,)).fetchone()
+        return row[0] if row else None
+
+    def users(self) -> list[dict]:
+        rows = self._db.execute(f"SELECT {USER_COLS} FROM users ORDER BY active, created_at").fetchall()
+        return [self._user(r) for r in rows]  # type: ignore[misc]
+
+    def update_user(self, uid: str, *, role: str | None = None, active: bool | None = None,
+                    password_hash: str | None = None) -> dict | None:
+        sets, args = [], []
+        for col, val in (("role", role), ("active", None if active is None else int(active)), ("password", password_hash)):
+            if val is not None:
+                sets.append(f"{col}=?")
+                args.append(val)
+        if sets:
+            with self._lock, self._db:
+                self._db.execute(f"UPDATE users SET {', '.join(sets)} WHERE id=?", (*args, uid))
+        return self.user(uid)
+
+    def delete_user(self, uid: str) -> bool:
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+            return self._db.execute("DELETE FROM users WHERE id=?", (uid,)).rowcount > 0
+
+    def count_active_admins(self) -> int:
+        return self._db.execute("SELECT COUNT(*) FROM users WHERE role='admin' AND active=1").fetchone()[0]
+
+    def touch_login(self, uid: str) -> None:
+        with self._lock, self._db:
+            self._db.execute("UPDATE users SET last_login=? WHERE id=?", (utcnow().isoformat(), uid))
+
+    # ---- sessions -----------------------------------------------------------
+    def create_session(self, uid: str, token_hash: str, ttl_seconds: int) -> None:
+        now = utcnow()
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM sessions WHERE expires_at<?", (now.isoformat(),))
+            self._db.execute("INSERT INTO sessions(token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)",
+                             (token_hash, uid, now.isoformat(), (now + timedelta(seconds=ttl_seconds)).isoformat()))
+
+    def session_user(self, token_hash: str) -> dict | None:
+        """The active user that owns a live session, or None."""
+        row = self._db.execute(
+            f"SELECT {', '.join('u.' + c.strip() for c in USER_COLS.split(','))} FROM sessions s "
+            "JOIN users u ON u.id = s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1",
+            (token_hash, utcnow().isoformat()),
+        ).fetchone()
+        return self._user(row)
+
+    def delete_session(self, token_hash: str) -> None:
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
+
+    def delete_sessions(self, uid: str, keep: str | None = None) -> None:
+        with self._lock, self._db:
+            self._db.execute("DELETE FROM sessions WHERE user_id=? AND token_hash IS NOT ?", (uid, keep))
+
+    # ---- settings & audit -----------------------------------------------------
+    def setting(self, key: str, default: str) -> str:
+        row = self._db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row[0] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self._lock, self._db:
+            self._db.execute("INSERT INTO settings(key, value) VALUES (?,?) "
+                             "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+
+    def audit(self, actor: str, action: str, detail: str = "") -> None:
+        with self._lock, self._db:
+            self._db.execute("INSERT INTO audit(at, actor, action, detail) VALUES (?,?,?,?)",
+                             (utcnow().isoformat(), actor, action, detail))
+
+    def audit_log(self, limit: int = 200) -> list[dict]:
+        rows = self._db.execute("SELECT at, actor, action, detail FROM audit ORDER BY id DESC LIMIT ?", (limit,))
+        return [{"at": a, "actor": u, "action": act, "detail": d} for a, u, act, d in rows]
 
     # ---- planner learning -------------------------------------------------
     def stats(self) -> dict[tuple[str, str], tuple[int, int]]:

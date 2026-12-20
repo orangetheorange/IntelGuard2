@@ -9,7 +9,8 @@ extract data.
 
 ## Running the service safely
 
-- Set `INTELGUARD_TOKEN` before exposing the web service beyond `localhost`.
+- Create the administrator account before exposing the web service beyond `localhost`
+  (the first visitor becomes admin), and keep registration on "approval" or "closed".
 - Serve it behind HTTPS (a reverse proxy) and set `INTELGUARD_SECURE_COOKIE=1`.
 - The Docker image runs as an unprivileged user and stores data only in `/data`.
 

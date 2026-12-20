@@ -3,6 +3,7 @@ import { type FormEvent, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Card, ErrorBox, PageHeader, Toggle } from "../components/ui";
 import { post } from "../lib/api";
+import { ReadOnlyNotice, usePermissions } from "../lib/auth";
 
 const PRESETS = [
   { id: "top", label: "Common", hint: "57 high-value ports, fastest" },
@@ -20,6 +21,11 @@ function classify(t: string): { kind: string; icon: typeof Globe; privateHint: b
 }
 
 export default function NewScan() {
+  const { canWrite } = usePermissions();
+  return canWrite ? <NewScanForm /> : <ReadOnlyNotice what="start scans" />;
+}
+
+function NewScanForm() {
   const [params] = useSearchParams();
   const [target, setTarget] = useState(params.get("target") ?? "");
   const [ports, setPorts] = useState("top");

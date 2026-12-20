@@ -28,6 +28,7 @@ IntelGuard2 is a ground-up rebuild of the original **IntelGuard** (2024), which 
 | **Enrich** | Maps banners to CPEs, then pulls CVEs from **NVD**, actively exploited flags from **CISA KEV** and exploit likelihood from **FIRST EPSS** (cached on disk). |
 | **Explain** | Risk score 0–100, an attack-path narrative and a prioritized fix list, written by Claude when configured, otherwise by a deterministic template. |
 | **Monitor** | Scheduled re-scans with diffs (new ports, new CVEs, fixed issues), a risk trend and asset inventory. |
+| **Team accounts** | Sign-up with admin approval (or open/closed registration), admin / analyst / viewer roles, an audit log of sign-ins and changes. |
 | **Triage files** | Static, explainable PE analysis (packers, W+X sections, injection APIs, suspicious strings, optional YARA), every indicator mapped to MITRE ATT&CK. Files are never executed. |
 | **Report** | HTML, Markdown, JSON and **SARIF** (for GitHub code scanning and other SIEM/ASPM tools). |
 
@@ -44,7 +45,8 @@ IntelGuard2 is a ground-up rebuild of the original **IntelGuard** (2024), which 
 | Malware analysis | Regression on ChatGPT-generated synthetic data | Indicator-based, explainable scoring mapped to ATT&CK, optional YARA |
 | Reports | Local 7B model text | Claude (structured output) with a template fallback; HTML/MD/JSON/SARIF |
 | Over time | Single run | Scan history, diffs, schedules, risk trend |
-| Safety | None | Scope enforcement, token auth, non-root container, refuses unauthorized public targets |
+| Users | Single local user | Accounts with registration, roles, approval queue and audit log |
+| Safety | None | Scope enforcement, scrypt-hashed passwords, login throttling, non-root container, refuses unauthorized public targets |
 | Quality | Manual | 51 tests, ruff, strict TypeScript, CI on Python 3.11–3.13, Docker smoke test |
 
 ## Quick start
@@ -53,10 +55,26 @@ IntelGuard2 is a ground-up rebuild of the original **IntelGuard** (2024), which 
 
 ```bash
 git clone https://github.com/orangetheorange/IntelGuard2 && cd IntelGuard2
-INTELGUARD_TOKEN=$(openssl rand -hex 16) docker compose up -d --build
+docker compose up -d --build
 ```
 
-Open <http://localhost:8765> and sign in with the token. Data is kept in the `intelguard-data` volume.
+Open <http://localhost:8765>. The first visitor creates the **administrator account**, so do this before exposing the port to anyone else. Data is kept in the `intelguard-data` volume.
+
+## Accounts and roles
+
+| Role | Can |
+|---|---|
+| **Admin** | Everything, plus managing users, approving sign-ups and choosing who may register |
+| **Analyst** | Run scans, set up monitoring, triage files, read everything |
+| **Viewer** | Read results only |
+
+Registration has three modes, set on the **Users** page:
+
+- **Approval** (default): anyone can sign up, and an admin approves each account and picks its role.
+- **Open**: sign-ups get in straight away with the default role (viewer unless you change it).
+- **Closed**: only admins create accounts.
+
+Passwords are hashed with scrypt, and sessions are random tokens stored only as hashes. Repeated failed sign-ins are throttled. Every sign-in, sign-up, user change, scan and monitoring change goes to the audit log. For scripts and CI, set `INTELGUARD_TOKEN` and send `Authorization: Bearer <token>`.
 
 ### From source
 
@@ -139,7 +157,7 @@ All settings are environment variables.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `INTELGUARD_TOKEN` | unset | Access token for the web UI and API. **Set it before exposing IntelGuard2 beyond localhost.** |
+| `INTELGUARD_TOKEN` | unset | Optional API token for scripts and CI (`Authorization: Bearer …`, admin rights). People sign in with accounts. |
 | `INTELGUARD_HOME` | `~/.intelguard` | Database and intel cache directory (`/data` in Docker). |
 | `ANTHROPIC_API_KEY` | unset | Enables Claude-written reports. Locally you can instead sign in with `ant auth login`. |
 | `INTELGUARD_MODEL` | `claude-opus-5-5` | Claude model used for reports. |

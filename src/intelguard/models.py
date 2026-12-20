@@ -144,6 +144,7 @@ class ScanResult(BaseModel):
     risk_score: int = 0
     error: str | None = None
     options: dict[str, Any] = Field(default_factory=dict)
+    created_by: str | None = None
 
     def severity_counts(self) -> dict[str, int]:
         counts = {s.value: 0 for s in Severity}

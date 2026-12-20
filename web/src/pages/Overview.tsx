@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, Empty, ErrorBox, PageHeader, SeverityBadge, Sparkline, Spinner, Stat, sevVar } from "../components/ui";
 import { SEVERITIES, type Overview } from "../lib/api";
+import { usePermissions } from "../lib/auth";
 import { riskColor, useApi } from "../lib/hooks";
 
 const tooltipStyle = { background: "#0f141d", border: "1px solid #1b2432", borderRadius: 10, fontSize: 12, color: "#e6e9ef" };
@@ -10,6 +11,7 @@ const tooltipStyle = { background: "#0f141d", border: "1px solid #1b2432", borde
 export default function OverviewPage() {
   const { data, error, loading } = useApi<Overview>("/overview?days=30", 10000);
   const navigate = useNavigate();
+  const { canWrite } = usePermissions();
   if (loading && !data) return <div className="flex justify-center py-24"><Spinner className="size-7" /></div>;
   if (error) return <ErrorBox>{error}</ErrorBox>;
   if (!data) return null;
@@ -21,7 +23,9 @@ export default function OverviewPage() {
         <div className="card card-pad">
           <Empty icon={<Radar className="size-14" />} title="No assets yet">
             Run your first scan. IntelGuard2 maps the exposed services, infers what the host is from its port mix, and picks checks to match.
-            <div className="mt-5"><Link to="/scan/new" className="btn-primary">Start a scan</Link></div>
+            {canWrite
+              ? <div className="mt-5"><Link to="/scan/new" className="btn-primary">Start a scan</Link></div>
+              : <div className="mt-4 text-xs">Results will show up here once an analyst runs the first scan.</div>}
           </Empty>
         </div>
       </>
